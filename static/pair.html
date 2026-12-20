@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Associer Hover</title>
+<style>
+@font-face { font-family: Unbounded; src: url(/static/fonts/unbounded.woff2); font-weight: 200 900; }
+@font-face { font-family: Figtree; src: url(/static/fonts/figtree.woff2); font-weight: 300 900; }
+body { margin: 0; min-height: 100vh; color: #fff; background: linear-gradient(#0b2c35, #17505c) fixed; font: 17px/25px Figtree, system-ui, sans-serif; }
+main { max-width: 440px; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 26px; }
+h1 { margin: 0; font: 600 36px/46px Unbounded, sans-serif; letter-spacing: -.04em; } h1 i { display: inline-block; font-style: normal; color: #ff6a4d; transform: translateY(-9px); }
+h2 { margin: 0 0 6px; font: 600 19px/27px Unbounded, sans-serif; letter-spacing: -.02em; } p { margin: 0 0 14px; color: #a9c9cd; }
+a { display: block; text-align: center; text-decoration: none; font-weight: 600; font-size: 18px; border-radius: 16px; padding: 17px; background: #1b4d59; color: #fff; } a.go { background: #ff6a4d; color: #35100a; }
+#miss { color: #ffb9a8; } #after { margin: 14px 0 0; } #after a { display: inline; padding: 0; background: none; font-size: inherit; text-decoration: underline; color: #ffb9a8; }
+</style></head><body><main>
+<h1>h<i>o</i>ver</h1>
+<p id="miss" hidden></p>
+<section id="two"><h2>1. Associer ce téléphone</h2><p>À faire si l'application Hover (version 4 ou plus) est déjà installée.</p><a class="go" id="open">Associer à ce PC</a></section>
+<section><h2>Pas encore l'application ?</h2><p>Installe-la, puis appuie sur « Ouvrir » : elle te proposera ce PC toute seule, sans rien saisir. Android peut te demander d'autoriser l'installation depuis ton navigateur.</p><a href="/app.apk" id="get">Installer Hover</a><p id="after" role="status" hidden>Téléchargement lancé. Ouvre le fichier <b>Hover.apk</b>, installe-le, puis appuie sur « Ouvrir ». Rien ne se passe ? <a href="/app.apk" id="plain">Télécharger autrement</a></p></section>
+</main><script>
+function addGift(apk, text) {
+  const v = new DataView(apk.buffer), cd = v.getUint32(apk.length - 6, true), gift = new TextEncoder().encode(text), need = 12 + gift.length;
+  const end = cd - 24; let p = end - (Number(v.getBigUint64(end, true)) - 24);
+  while (p < end) {
+    const n = Number(v.getBigUint64(p, true)), id = v.getUint32(p + 8, true);
+    if (id === 0x42726577 && n >= need + 4) {   // remplissage : raccourci d'autant, la taille du fichier ne change pas
+      v.setBigUint64(p, BigInt(n - need), true); const at = p + 8 + n - need;
+      v.setBigUint64(at, BigInt(4 + gift.length), true); v.setUint32(at + 8, 0x484F5652, true); apk.set(gift, at + 12); return apk;
+    }
+    p += 8 + n;
+  }
+  throw new Error('pas de place');
+}
+const h = new URLSearchParams(location.hash.slice(1)), miss = t => { const m = document.getElementById('miss'); m.hidden = false; m.textContent = t; };
+document.querySelector('#two h2').textContent = 'Associer ce téléphone' + (h.get('n') ? ' à ' + h.get('n') : '');
+if (/^[0-9A-Z]{12}$/.test(h.get('c') || '') && h.get('h')) {
+  const q = new URLSearchParams({ c: h.get('c'), h: h.get('h'), n: h.get('n') || '' });
+  document.getElementById('open').href = `intent://pair?${q}#Intent;scheme=hover;package=fr.hover.app;S.browser_fallback_url=${encodeURIComponent(location.origin + '/pair?absente#' + h)};end`;
+  if (location.search === '?absente') miss("L'application Hover n'est pas installée, ou elle est trop ancienne. Installe-la ci-dessous, puis appuie de nouveau sur « Associer ».");
+  // L'APK est complété ici, dans le téléphone : adresse et code prennent la place du remplissage du bloc de signature (voir Gift.java)
+  q.set('t', Date.now() + 600000);
+  document.getElementById('get').onclick = async e => {
+    e.preventDefault();
+    try {
+      const r = await fetch('/app.apk'); if (!r.ok) throw 0;
+      const url = URL.createObjectURL(new Blob([addGift(new Uint8Array(await r.arrayBuffer()), q.toString().replace(/\+/g, '%20'))], { type: 'application/vnd.android.package-archive' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'Hover.apk'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 600000);
+    } catch (x) { location.href = '/app.apk'; }
+    document.getElementById('after').hidden = false;
+  };
+} else { document.getElementById('two').hidden = true; miss('Scanne le QR code affiché par Hover sur ton PC.'); }
+</script></body></html>

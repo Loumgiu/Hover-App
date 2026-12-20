@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f3f5fa">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+  { const d = document.documentElement.dataset, k = localStorage.getItem('rd_skin');   // avant le premier affichage : pas de flash d'un autre style
+    d.theme = localStorage.getItem('rd_theme') || 'light'; d.skin = ['levitation', 'machine', 'affiche', 'classique'].includes(k) ? k : 'levitation';
+    if (d.skin !== 'classique') d.sk = ''; }
+</script>
+<title>Hover</title>
+<style>
+  /* Charte : thème clair par défaut, sombre en option (Paramètres). Toutes les couleurs passent par ces variables. */
+  :root { --bg: #f3f5fa; --card: #ffffff; --text: #101828; --muted: #667085; --line: #e4e7ec; --field: #ffffff;
+          --accent: #2563eb; --accent-soft: #e8f0ff; --accent-text: #1d4ed8; --btn: #ffffff; --btn-active: #eef2f7;
+          --overlay: #fffffff2; --thumb: #e9edf4; --pad-hint: #c3cad8; --ok: #16a34a; --ok-bg: #e9f7ee; --danger: #d92d20;
+          --shadow: 0 1px 3px rgba(16,24,40,.10), 0 1px 2px rgba(16,24,40,.06); }
+  [data-theme="dark"] { --bg: #0b0e14; --card: #131a29; --text: #e6e9f0; --muted: #8b93a7; --line: #2b3347; --field: #121826;
+          --accent: #4a8cff; --accent-soft: #1c2a4a; --accent-text: #cfe0ff; --btn: #1b2130; --btn-active: #2b3347;
+          --overlay: #0b0e14f2; --thumb: #0b0e14; --pad-hint: #34405a; --ok: #34d27b; --ok-bg: #12301f; --danger: #ff9b9b;
+          --shadow: none; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; background: var(--btn); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  button:active { background: var(--btn-active); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .screen { display: none; }
+  .screen.on { display: block; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 36px; height: 36px; border-radius: 11px; background: var(--accent); display: grid; place-items: center; flex: none; }
+  .logo svg { width: 20px; height: 20px; fill: #fff; }
+  .brand b { font-size: 20px; letter-spacing: -.2px; }
+
+  /* Verrouillage */
+  #lock.on { display: flex; flex-direction: column; align-items: stretch; min-height: 100dvh; padding: max(18px, env(safe-area-inset-top)) 18px 18px; gap: 16px; }
+  #lockHead { display: flex; align-items: center; }
+  #net { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--ok-bg); color: var(--ok); font-size: 14px; font-weight: 500; }
+  #net.warn { background: #fff4e5; color: #b54708; }
+  [data-theme="dark"] #net.warn { background: #3a2a10; color: #fdb022; }
+  #net div::before { content: '● '; font-size: 10px; vertical-align: 1px; }
+  #lockCard { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 22px 16px 26px; display: flex; flex-direction: column; align-items: center; }
+  #lockCard h1 { margin: 0 0 18px; font-size: 19px; font-weight: 600; }
+  #dots { display: flex; gap: 16px; height: 18px; margin-bottom: 6px; }
+  #dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
+  #lockMsg { min-height: 24px; color: var(--danger); margin-bottom: 10px; text-align: center; font-size: 14px; }
+  #keypad { display: grid; grid-template-columns: repeat(3, 70px); gap: 14px 22px; }
+  #keypad button { width: 70px; height: 70px; border-radius: 50%; font-size: 26px; padding: 0; background: var(--card); border: 1.5px solid var(--line); }
+  #keypad button.small { font-size: 16px; color: var(--muted); }
+  #keypad button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  #lockFoot { margin-top: auto; text-align: center; color: var(--muted); font-size: 12.5px; padding: 8px; }
+
+  /* App Switcher */
+  #home, #settings { padding: max(14px, env(safe-area-inset-top)) 16px 96px; }
+  #head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  #pc { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; }
+  #pc::before { content: '● '; color: var(--ok); font-size: 10px; vertical-align: 1px; }
+  #pc.off::before { color: var(--danger); }
+  #head .icon[hidden] { display: none !important; } #btnPcs { margin-left: auto; margin-right: 10px; } #btnPcs span { display: none; } #otherPc[hidden] { display: none !important; }
+  #pc { display: block; max-width: 48vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  #head .icon { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+  #search { width: 100%; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: inherit; font: inherit; margin-bottom: 12px; box-shadow: var(--shadow); }
+  #pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+  #pills button { flex: none; border-radius: 999px; padding: 6px 14px; font-size: 14px; background: var(--card); }
+  #pills button.on { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+  #count { display: flex; justify-content: space-between; margin: 10px 2px 8px; }
+  #count span:last-child { color: var(--muted); font-size: 14px; }
+  #grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { text-align: left; padding: 6px 6px 10px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
+          display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .tile .top { display: flex; gap: 8px; align-items: center; min-width: 0; padding: 0 4px; }
+  .avatar { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; color: #fff; }
+  .tile .names { min-width: 0; }
+  .tile b, .tile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile b { font-size: 14px; }
+  .tile small { color: var(--muted); font-size: 12px; }
+  .preview { height: 92px; border-radius: 11px; background: var(--thumb) center top / cover no-repeat; display: grid; place-items: center; color: var(--pad-hint); font-size: 12px; overflow: hidden; }
+  #msg { padding: 8px 2px; color: var(--danger); }
+  #mobileTitle { margin: 4px 2px 8px; font-weight: 600; }
+  body:not(.withBrowser) #mobileTitle, body:not(.withBrowser) #shortcuts { display: none; }   /* navigateur mobile intégré : désactivé pour le moment */
+  #shortcuts { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
+  #shortcuts button { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
+  #empty { color: var(--muted); text-align: center; padding: 30px 0; }
+  #homeSeg { margin-bottom: 12px; }
+  .avatar.logo { background-color: transparent !important; background-size: contain; background-repeat: no-repeat; background-position: center; }
+  /* Liste des applications installées */
+  .letter { margin: 14px 4px 4px; font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .5px; }
+  .approw { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 10px; margin-bottom: 6px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
+  .approw .avatar { width: 40px; height: 40px; border-radius: 10px; font-size: 18px; }
+  .approw .names { flex: 1; min-width: 0; }
+  .approw b, .approw small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .approw small { color: var(--muted); font-size: 12px; }
+  .approw small.live { color: var(--ok); font-weight: 600; }
+  .approw .star { flex: none; border: 0; background: none; font-size: 22px; padding: 4px 8px; color: var(--pad-hint); }
+  .approw .star.on { color: #f5a623; }
+  /* Barre d'onglets du bas */
+  #tabs { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--overlay); border-top: 1px solid var(--line);
+          padding: 6px 8px max(8px, env(safe-area-inset-bottom)); backdrop-filter: blur(10px); }
+  body.tabs #tabs { display: flex; }
+  #tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; padding: 6px 0; font-size: 11.5px; color: var(--muted); }
+  #tabs button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #tabs button.on { color: var(--accent); font-weight: 600; }
+  #tabs button.off { opacity: .45; }
+  /* Paramètres */
+  #settings h2 { margin: 0 0 14px; font-size: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .seg { display: flex; background: var(--bg); border-radius: 12px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 10px; }
+  .seg button.on { background: var(--card); box-shadow: var(--shadow); font-weight: 600; color: var(--accent); }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; }
+  .row span:first-child { color: var(--muted); }
+
+  /* Vue d'une fenêtre */
+  #view.br:not(.full) #browserBar { display: flex; }
+  #browserBar { display: none; gap: 6px; padding: 0 8px 8px; align-items: center; }
+  #browserBar button { padding: 8px 12px; }
+  #url { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: inherit; font: 15px system-ui, sans-serif; }
+  #view { height: 100dvh; flex-direction: column; }
+  #view.on { display: flex; }
+  #bar { display: flex; gap: 8px; padding: 8px; align-items: center; }
+  #bar span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #stage { flex: 1; overflow: auto; display: flex; background: #000; overscroll-behavior: contain; touch-action: none; position: relative; }
+  #wrap { position: relative; margin: auto; flex: none; }   /* centrée quand elle tient, défilable quand elle est zoomée */
+  canvas { display: block; width: 100%; height: auto; touch-action: none; background: #000; }
+  #cursor { position: absolute; width: 18px; height: 24px; pointer-events: none; display: none; transform: translate(-2px, -2px);
+            background: #fff; clip-path: polygon(0 0, 0 85%, 28% 66%, 48% 100%, 66% 92%, 47% 60%, 85% 60%); filter: drop-shadow(0 0 2px #000); }
+  #pad { display: none; height: 36dvh; gap: 8px; padding: 0 8px 8px; grid-template-columns: 1fr 56px; grid-template-rows: 1fr 52px; }
+  #view.pad #pad { display: grid; }
+  #padArea, #scrollStrip { touch-action: none; border: 1px solid var(--line); border-radius: 14px; background: var(--field); user-select: none; position: relative; }
+  #padArea::after { content: 'Pavé tactile'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--pad-hint); pointer-events: none; }
+  #scrollStrip::after { content: '⇅'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--pad-hint); pointer-events: none; }
+  #padBtns { grid-column: 1 / 3; display: flex; gap: 8px; }
+  #padBtns button { flex: 1; }
+  #drag.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #keys { display: flex; gap: 6px; padding: 8px; overflow-x: auto; }
+  #keys button { flex: none; padding: 10px 12px; }
+  #kbCap { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
+  #nav { display: flex; gap: 8px; padding: 6px 8px max(10px, env(safe-area-inset-bottom)); }
+  #nav button { flex: 1; border-radius: 16px; }
+  #nav button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+  /* Plein écran (onglets du navigateur) : la page prend tout l'écran, les commandes sont dans un menu flottant */
+  #fab, #fsMenu { display: none; }
+  /* Bulle déplaçable : un appui ouvre le panneau d'actions, un glissement la déplace (elle reste par-dessus l'image) */
+  #fab { position: fixed; left: 0; top: 0; width: 52px; height: 52px; padding: 0; border-radius: 50%; touch-action: none; user-select: none;
+         z-index: 30; font-size: 21px; line-height: 1; background: var(--overlay); box-shadow: var(--shadow); opacity: .6; }
+  #fab.open, #fab.drag { opacity: 1; background: var(--accent-soft); border-color: var(--accent); }
+  #view.full #fab { display: block; }
+  #view.full #bFull { display: none; }
+  #browserBar input { min-width: 0; flex: 1; }
+  #view.full #bar, #view.full #nav, #view.full #browserBar, #view.full #keys { display: none; }
+  #view.full.menu.br #browserBar { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 20; background: var(--overlay);
+                                padding: max(8px, env(safe-area-inset-top)) 8px 8px; }
+  #view.full.menu #fsMenu { display: grid; position: fixed; left: 8px; top: 8px; z-index: 20; width: min(330px, calc(100vw - 16px));
+                            grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; background: var(--overlay); border: 1px solid var(--line);
+                            border-radius: 18px; box-shadow: var(--shadow); }
+  #fsMenu button { padding: 12px 4px; font-size: 14px; line-height: 1.15; min-height: 52px; min-width: 0; overflow-wrap: anywhere; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #view.pad #pad { display: none; }
+    #fsMenu button { padding: 8px 4px; min-height: 44px; }
+  }
+  #view.br #wSize, #view.br #wFull, #view.br #fsPad, #view.br #fsSize { display: none; }
+  #wSize.on, #fsSize.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+  #fsMenu button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+  #view.full.menu.keysOn #keys { display: flex; position: fixed; left: 0; right: 0; bottom: 72px; z-index: 20; background: var(--overlay); }
+  #toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 70; max-width: 88vw; padding: 10px 16px;
+           border-radius: 14px; background: #101828e6; color: #fff; font-size: 14px; display: none; text-align: center; pointer-events: none; }
+  #fab.snd { box-shadow: 0 0 0 3px var(--ok); }
+  /* Changer de fenêtre depuis la bulle */
+  #tabSheet { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(16,24,40,.45); align-items: flex-end; }
+  #tabSheet.open { display: flex; }
+  #tabBox { width: 100%; max-height: 75dvh; overflow: auto; background: var(--bg); border-radius: 22px 22px 0 0; padding: 14px 12px max(14px, env(safe-area-inset-bottom)); }
+  #tabBox h3 { margin: 0 0 10px 4px; font-size: 17px; }
+  #tabBox .approw.cur { border: 2px solid var(--accent); }
+  #tabBox small.live { color: var(--ok); }
+  /* Choix du format de la fenêtre du PC */
+  #sizeSheet { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(16,24,40,.45); align-items: flex-end; }
+  #sizeSheet.open { display: flex; }
+  #sizeBox { width: 100%; max-height: 92dvh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 16px 14px max(16px, env(safe-area-inset-bottom)); }
+  #sizeBox h3 { margin: 0 0 4px; font-size: 17px; }
+  #sizeBox p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+  #sizeGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .szOpt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 12px; text-align: center; border-radius: 16px; }
+  .szOpt svg { width: 100%; height: 86px; }
+  .szOpt .scr { fill: var(--thumb); stroke: var(--pad-hint); stroke-width: 1.5; }
+  .szOpt .win { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .szOpt .bar { fill: var(--accent); opacity: .55; }
+  .szOpt b { font-size: 14px; }
+  .szOpt small { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
+  .szOpt.on { background: var(--accent-soft); border-color: var(--accent); }
+  #sizeBox .reset { width: 100%; margin-top: 10px; }
+  /* Éléments réservés aux styles de static/skins.css : invisibles en Classique */
+  html:not([data-sk]) :is(#skinHome, #scrim, #btnSet, #setBack, #fsMenu svg, #fsMenu .st, #fsClose, #deckLcd, #deckVol) { display: none; }
+  .wm i { font-style: normal; }
+  #fab svg { display: block; margin: auto; } #fab .x { display: none; }
+</style>
+<link rel="stylesheet" href="/static/skins.css">
+</head>
+<body>
+
+<div id="lock" class="screen">
+  <div id="lockHead"><div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6.2 1.9L10.5 19z"/></svg></div><b class="wm">H<i>o</i>ver</b></div></div>
+  <div id="net"><div id="netVpn"></div><div id="netHost"></div></div>
+  <div id="lockCard">
+    <h1>Connexion sécurisée</h1>
+    <div id="dots"></div>
+    <div id="lockMsg"></div>
+    <button id="unlock" class="primary" onclick="deviceLogin()">Déverrouiller</button>
+    <button id="otherPc" onclick="disconnect()">Choisir un autre PC</button>
+    <div id="keypad"></div>
+  </div>
+  <div id="lockFoot"></div>
+</div>
+
+<div id="home" class="screen">
+  <div id="head">
+    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6.2 1.9L10.5 19z"/></svg></div><div><b class="wm">H<i>o</i>ver</b><span id="pc">Connexion…</span></div></div>
+    <button class="icon" id="btnPcs" hidden onclick="disconnect()" aria-label="Se déconnecter et changer de PC"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h9"/></svg><span>Quitter</span></button>
+    <button class="icon" id="btnRef" onclick="refresh(true)" aria-label="Actualiser">⟳</button>
+    <button class="icon" id="btnSet" onclick="goTab('settings')" aria-label="Réglages"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span>Réglages</span></button>
+  </div>
+  <div class="seg" id="homeSeg"><button id="segRun" class="on" onclick="setHomeTab('run')">En cours</button><button id="segApps" onclick="setHomeTab('apps')">Applications</button></div>
+  <input id="search" type="search" placeholder="Rechercher une fenêtre…" autocomplete="off">
+  <div id="msg"></div>
+  <div id="skinHome"></div>
+  <div id="runView">
+    <div id="mobileTitle">Lancer en mode mobile</div>
+    <div id="shortcuts"></div>
+    <div id="pills"></div>
+    <div id="count"><b>En cours</b><span id="n"></span></div>
+    <div id="grid"></div>
+    <div id="empty" style="display:none">Aucune fenêtre ne correspond.</div>
+  </div>
+  <div id="appsView" style="display:none"><div id="appList"></div><div id="appsEmpty" class="empty-note" style="display:none"></div></div>
+</div>
+
+<div id="settings" class="screen">
+  <h2><button id="setBack" onclick="goTab('home')" aria-label="Retour à l'accueil">‹</button>Paramètres</h2>
+  <div class="card"><h3>Style de l'application</h3><div id="skinPick"></div></div>
+  <div class="card" id="themeCard"><h3>Apparence</h3>
+    <div class="seg"><button id="thLight" onclick="setTheme('light')">Clair</button><button id="thDark" onclick="setTheme('dark')">Sombre</button></div>
+  </div>
+  <div class="card"><h3>Fenêtres du PC</h3>
+    <div class="seg"><button id="afOn" onclick="setAutoFit(true)">Adaptées au téléphone</button><button id="afOff" onclick="setAutoFit(false)">Taille d'origine</button></div>
+    <div class="row"><span style="font-size:12px">À l'ouverture, la fenêtre prend la forme de l'écran ; en partant, elle retrouve sa taille.</span></div>
+  </div>
+  <div class="card"><h3>Qualité de l'image</h3>
+    <div class="seg"><button id="iqFluide" onclick="setImgQuality('fluide')">Fluide</button><button id="iqNette" onclick="setImgQuality('nette')">Nette</button></div>
+    <div class="row"><span style="font-size:12px">« Nette » rend le texte plus lisible (plus de données) ; « Fluide » envoie une image plus petite, pour un Wi-Fi faible. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div>
+  </div>
+  <div class="card"><h3>Vibrations</h3>
+    <div class="seg" id="hapSeg"><button data-h="non" onclick="setHaptic('non')">Non</button><button data-h="douce" onclick="setHaptic('douce')">Douces</button><button data-h="forte" onclick="setHaptic('forte')">Fortes</button></div>
+    <div class="row"><span style="font-size:12px" id="hapNote">Le téléphone vibre quand tu touches un bouton, cliques sur le PC ou déplaces une fenêtre.</span></div>
+  </div>
+  <div class="card"><h3>Plein écran (sans barres Chrome)</h3>
+    <div class="seg"><button id="bfsOff" onclick="setBrowserFs(false)">Non</button><button id="bfsOn" onclick="setBrowserFs(true)">Oui</button></div>
+    <div class="row"><span style="font-size:12px">« Oui » masque la barre d'adresse et la barre du bas de Chrome. Chrome affiche un bandeau d'avertissement une seule fois, à la première fois que tu touches l'écran ; glisse depuis le bord pour faire réapparaître les barres.</span></div>
+  </div>
+  <div class="card" id="appCard" style="display:none"><h3 id="pcTitle">Application Android</h3>
+    <button style="width:100%;margin-bottom:10px" id="btnOut" hidden onclick="disconnect()">Déconnexion</button>
+    <button style="width:100%" onclick="window.HoverApp && HoverApp.changeAddress()">Changer l'adresse de ce PC</button>
+    <div class="row"><span style="font-size:12px">« Déconnexion » ramène à la liste de tes PC. Pour en ajouter un, ouvre Hover sur ce PC et scanne le QR code. L'interface se met à jour toute seule depuis le PC : pas besoin de réinstaller l'application.</span></div>
+  </div>
+  <div class="card"><h3>Connexion</h3>
+    <div class="row"><span>Adresse</span><span id="setHost"></span></div>
+    <div class="row"><span>Réseau</span><span id="setNet"></span></div>
+  </div>
+  <div class="card"><h3>Sécurité</h3>
+    <button style="width:100%" onclick="lockNow()">Verrouiller maintenant</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="tabSheet" onclick="if (event.target === this) closeTabs()">
+  <div id="tabBox"><h3>Fenêtres ouvertes</h3><div id="tabList"></div></div>
+</div>
+
+<div id="sizeSheet" onclick="if (event.target === this) closeSize()">
+  <div id="sizeBox">
+    <h3>Taille de la fenêtre</h3>
+    <p>Choisis l'aperçu qui te convient : la fenêtre du PC change tout de suite.</p>
+    <div id="sizeGrid">
+      <button class="szOpt" data-mode="phone" onclick="applySize('phone')"><svg viewBox="0 0 120 86"><rect class="scr" x="36" y="3" width="48" height="80" rx="9"/><rect class="win" x="40" y="10" width="40" height="66" rx="3"/><rect class="bar" x="44" y="14" width="32" height="5" rx="2"/><rect class="bar" x="44" y="24" width="22" height="4" rx="2"/></svg><b>Téléphone</b><small>Écran du PC mis en portrait</small></button>
+      <button class="szOpt" data-mode="fit" onclick="applySize('fit')"><svg viewBox="0 0 120 86"><rect class="scr" x="6" y="8" width="108" height="62" rx="6"/><rect class="scr" x="48" y="70" width="24" height="5" rx="2"/><rect class="win" x="46" y="12" width="28" height="54" rx="3"/><rect class="bar" x="50" y="16" width="20" height="4" rx="2"/><rect class="bar" x="50" y="24" width="14" height="4" rx="2"/></svg><b>Adapté</b><small>Fenêtre étroite, boutons visibles</small></button>
+      <button class="szOpt" data-mode="screen" onclick="applySize('screen')"><svg viewBox="0 0 120 86"><rect class="scr" x="6" y="8" width="108" height="62" rx="6"/><rect class="scr" x="48" y="70" width="24" height="5" rx="2"/><rect class="win" x="9" y="11" width="102" height="56" rx="3"/><rect class="bar" x="14" y="15" width="60" height="4" rx="2"/><rect class="bar" x="14" y="23" width="40" height="4" rx="2"/></svg><b>Écran entier</b><small>Toute la zone utile du PC</small></button>
+      <button class="szOpt" data-mode="desktop" onclick="applySize('desktop')"><svg viewBox="0 0 120 86"><rect class="scr" x="6" y="8" width="108" height="62" rx="6"/><rect class="scr" x="48" y="70" width="24" height="5" rx="2"/><rect class="win" x="18" y="16" width="84" height="47" rx="3"/><rect class="bar" x="23" y="20" width="50" height="4" rx="2"/><rect class="bar" x="23" y="28" width="34" height="4" rx="2"/></svg><b>Ordinateur</b><small>Classique 1920 × 1080</small></button>
+    </div>
+    <button class="reset" onclick="applySize('origin')">Taille d'origine</button>
+    <button class="reset" onclick="closeSize()">Fermer</button>
+  </div>
+</div>
+
+<nav id="tabs">
+  <button id="tabHome" onclick="goTab('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+  <button id="tabPad" onclick="goTab('pad')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18M12 15v5"/></svg>Trackpad</button>
+  <button id="tabKb" onclick="goTab('kb')"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Clavier</button>
+  <button id="tabSet" onclick="goTab('settings')"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Paramètres</button>
+</nav>
+
+<div id="view" class="screen">
+  <div id="bar"><button onclick="closeView()">‹</button><span id="title"></span><span id="status">…</span>
+    <button id="wSize" onclick="openSize()" title="Choisir la taille de la fenêtre du PC">Adapter</button>
+    <button id="wFull" onclick="setFull(true)" title="Plein écran" style="display:none">⛶</button></div>
+  <div id="browserBar">
+    <button onclick="bnav('back')">‹</button><button onclick="bnav('forward')">›</button><button onclick="bnav('reload')">⟳</button>
+    <input id="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Adresse ou recherche">
+    <button id="bFull" onclick="setFull(true)" title="Plein écran">⛶</button>
+    <button onclick="closeTab()" title="Fermer l'onglet">✕</button>
+  </div>
+  <div id="stage"><div id="wrap"><canvas id="screen"></canvas><div id="cursor"></div></div></div>
+  <div id="pad">
+    <div id="padArea"></div>
+    <div id="scrollStrip"></div>
+    <div id="padBtns">
+      <button onclick="send({t:'cclick',button:'left'})">Clic gauche</button>
+      <button id="drag" onclick="toggleDrag()">Glisser</button>
+      <button onclick="send({t:'cclick',button:'right'})">Clic droit</button>
+    </div>
+  </div>
+  <input id="kbCap" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-hidden="true" tabindex="-1">
+  <div id="keys">
+    <button onclick="key('enter')">Entrée</button>
+    <button onclick="key('escape')">Échap</button>
+    <button onclick="key('tab')">Tab</button>
+    <button onclick="key('backspace')">⌫</button>
+    <button onclick="key('ctrl','c')">Copier</button>
+    <button onclick="key('ctrl','v')">Coller</button>
+    <button onclick="key('ctrl','z')">Annuler</button>
+    <button onclick="key('up')">↑</button><button onclick="key('down')">↓</button>
+    <button onclick="key('left')">←</button><button onclick="key('right')">→</button>
+  </div>
+  <div id="scrim" onclick="toggleMenu(false)"><div id="menuHead"><b></b><span></span></div></div>
+  <button id="fab" aria-label="Menu"><svg class="m" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg><svg class="x" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div id="fsMenu">
+    <div id="deckLcd"><span></span><span></span></div>
+    <button onclick="closeView()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></span><span class="lb">Accueil</span><span class="st"></span></button>
+    <button id="fsTabs" onclick="openTabs()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></span><span class="lb">Onglets</span><span class="st"></span></button>
+    <button id="fsSize" onclick="openSize()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span><span class="lb">Adapter</span><span class="st"></span></button>
+    <button id="fsPad" onclick="toggleMode()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15h16M12 15v5"/></svg></span><span class="lb">Trackpad</span><span class="st"></span></button>
+    <button id="fsKb" onclick="menuKeyboard()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></span><span class="lb">Clavier</span><span class="st"></span></button>
+    <button id="fsKeys" onclick="toggleKeys()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h11a5 5 0 0 1 0 10H9M8 4L4 8l4 4"/></svg></span><span class="lb">Touches</span><span class="st"></span></button>
+    <button id="fsSound" onclick="toggleSound()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6"/></svg></span><span class="lb">Son</span><span class="st"></span></button>
+    <button id="fsClose" onclick="toggleMenu(false)"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span class="lb">Fermer</span></button>
+    <label id="deckVol"><span>Volume</span><input id="vol" type="range" min="0" max="100" aria-label="Volume du son sur le téléphone" oninput="setVol(this.value / 100)"></label>
+  </div>
+  <div id="nav">
+    <button onclick="closeView()">Accueil</button>
+    <button id="modeBtn" onclick="toggleMode()">Trackpad</button>
+    <button id="kbBtn" onclick="toggleKeyboard()">Clavier</button>
+  </div>
+</div>
+
+<script src="/static/skins.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // nécessaire à l'installation comme application
+// Navigateur mobile intégré (Edge en arrière-plan) : désactivé pour le moment. Mettre true pour le réactiver (le code serveur est conservé).
+const BROWSER_ON = false;
+if (BROWSER_ON) document.body.classList.add('withBrowser');
+const params = new URLSearchParams(location.search);
+if (params.get('token')) { localStorage.setItem('rd_token', params.get('token')); history.replaceState(null, '', location.pathname); }
+// Téléphone associé (application Android, version 4) : pas de jeton fixe, un accès temporaire obtenu avec la clé du téléphone
+const DEVICE = (window.HoverApp && HoverApp.pairedId && HoverApp.pairedId()) || '';
+let TOKEN = DEVICE ? sessionStorage.getItem('rd_access') || '' : localStorage.getItem('rd_token') || '';
+let SESSION = sessionStorage.getItem('rd_session') || '';
+const $ = id => document.getElementById(id);
+let ws = null, current = null, retry = null, timer = null, tries = 0, notice = 0;
+
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
+  document.body.classList.toggle('tabs', id === 'home' || id === 'settings');
+  $('tabHome').classList.toggle('on', id === 'home'); $('tabSet').classList.toggle('on', id === 'settings');
+}
+
+// ---- Adaptation automatique des fenêtres du PC ----
+let autoFit = localStorage.getItem('rd_autofit') !== '0';
+function setAutoFit(on) { autoFit = on; localStorage.setItem('rd_autofit', on ? '1' : '0'); $('afOn').classList.toggle('on', on); $('afOff').classList.toggle('on', !on); }
+setAutoFit(autoFit);
+
+// ---- Thème, onglets du bas, état du réseau ----
+let browserFs = !window.HoverApp && localStorage.getItem('rd_bfs2') !== '0';   // plein écran du navigateur (activé par défaut) : plus de barres Chrome. Chrome affiche un bandeau une fois à l'entrée ; on ne quitte donc jamais le plein écran de nous-mêmes
+function setBrowserFs(on) {
+  browserFs = on; localStorage.setItem('rd_bfs2', on ? '1' : '0'); $('bfsOn').classList.toggle('on', on); $('bfsOff').classList.toggle('on', !on);
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+let imgQuality = localStorage.getItem('rd_iq') === 'fluide' ? 'fluide' : 'nette';
+function setImgQuality(q) { imgQuality = q; localStorage.setItem('rd_iq', q); $('iqFluide').classList.toggle('on', q === 'fluide'); $('iqNette').classList.toggle('on', q === 'nette'); }
+function setTheme(t) {
+  document.documentElement.dataset.theme = t; localStorage.setItem('rd_theme', t);
+  document.querySelector('meta[name=theme-color]').content = Skin.bar() || (t === 'dark' ? '#0b0e14' : '#f3f5fa');
+  $('thLight').classList.toggle('on', t === 'light'); $('thDark').classList.toggle('on', t === 'dark');
+}
+// ---- Vibrations : 'tick' (bouton, cran), 'click' (clic sur le PC, fenêtre posée), 'heavy' (clic droit, fenêtre soulevée) ----
+let haptic = localStorage.getItem('rd_haptic') || 'douce';
+function buzz(kind) {
+  if (haptic === 'non') return; const strong = haptic === 'forte';
+  try {
+    if (window.HoverApp && HoverApp.haptic) HoverApp.haptic(kind, strong);
+    else if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate({ tick: 10, click: 18, heavy: 32 }[kind] * (strong ? 2 : 1));
+  } catch (e) {}
+}
+function setHaptic(h) { haptic = h; localStorage.setItem('rd_haptic', h); for (const b of $('hapSeg').children) b.classList.toggle('on', b.dataset.h === h); }
+setHaptic(haptic);
+if (window.HoverApp && !HoverApp.haptic) $('hapNote').textContent = 'Installe la dernière version de l\'application Android (version 3) pour que le téléphone puisse vibrer.';
+document.addEventListener('click', e => { if (e.isTrusted && e.target.closest('button, [role="button"], .tile, .face')) buzz('tick'); });
+setBrowserFs(browserFs); setImgQuality(imgQuality);
+if (window.HoverApp) $('appCard').style.display = '';
+// Plusieurs PC (application version 5) : nom du PC affiché, et retour à la liste « Mes PC »
+const PC_LABEL = (window.HoverApp && HoverApp.pcName && HoverApp.pcName()) || '';
+if (multiPc()) { $('btnPcs').hidden = $('btnOut').hidden = false; $('pcTitle').textContent = PC_LABEL ? 'Connecté à ' + PC_LABEL : 'Ce PC'; }
+async function disconnect() {   // l'accès est rendu au PC : il faudra de nouveau l'empreinte pour revenir
+  stopTimer(); closeStream(); stopSound();
+  const bye = DEVICE ? fetch('/api/device/logout', { method: 'POST', headers: { 'x-token': TOKEN } }).catch(() => {}) : null;
+  SESSION = ''; sessionStorage.removeItem('rd_session'); if (DEVICE) { TOKEN = ''; sessionStorage.removeItem('rd_access'); }
+  await Promise.race([bye, new Promise(r => setTimeout(r, 800))]); HoverApp.disconnect();
+}
+// L'application Android ouvre la page par une adresse locale (nécessaire au décodeur vidéo) : elle indique ici la vraie adresse du PC
+const PC_HOST = (window.HoverApp && HoverApp.host && HoverApp.host()) || location.host, PC_NAME = PC_HOST.replace(/:\d+$/, '');
+const IS_TAILNET = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(PC_NAME) || PC_NAME.endsWith('.ts.net');
+let lastWin = null;
+function goTab(t) {
+  if (t === 'home') { startHome(); return; }
+  if (t === 'settings') {
+    stopTimer(); show('settings');
+    $('setHost').textContent = PC_HOST; $('setNet').textContent = IS_TAILNET ? 'Tailscale (chiffré)' : 'Réseau local (HTTP)';
+    setTheme(document.documentElement.dataset.theme || 'light'); return;
+  }
+  if (!lastWin) { $('msg').style.color = ''; $('msg').textContent = "Ouvre d'abord une fenêtre ou un onglet."; return; }
+  const w = lastWin;
+  openWindow(w).then(() => { if (t === 'pad' && w.kind !== 'browser' && mode !== 'pad') toggleMode(); if (t === 'kb') showKeyboard(); });
+}
+async function updateNet() {
+  const warn = !IS_TAILNET;
+  $('net').classList.toggle('warn', warn);
+  $('netVpn').textContent = IS_TAILNET ? 'VPN Tailscale connecté' : 'Hors Tailscale : réseau local, non chiffré';
+  $('netHost').textContent = 'PC-Hôte : vérification…';
+  $('lockFoot').textContent = IS_TAILNET ? 'Tunnel chiffré de bout en bout • ' + PC_NAME : 'Connexion non chiffrée (HTTP) • ' + PC_NAME;
+  try { const r = await fetch('/api/status', { headers: { 'x-token': TOKEN } }); if (r.ok) checkVersion((await r.json()).version); $('netHost').textContent = r.ok || DEVICE ? 'PC-Hôte : En ligne' : 'PC-Hôte : jeton refusé'; }
+  catch (e) { $('netHost').textContent = 'PC-Hôte : injoignable'; }
+}
+setTheme(document.documentElement.dataset.theme || 'light');
+
+// L'application Android garde la page en mémoire des jours entiers : si le PC sert une interface plus récente, on recharge
+// (jamais pendant l'affichage d'une fenêtre, pour ne rien interrompre).
+let uiVersion = null;
+function checkVersion(v) {
+  if (!v) return;
+  if (!uiVersion) uiVersion = v;
+  else if (v !== uiVersion && !current) location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !current) api('/api/status').catch(() => {}); });
+
+// ---- Coupures ----
+// Quand le téléphone passe du Wi-Fi à la 4G, l'ancienne liaison meurt sans prévenir : sans surveillance, l'image resterait figée
+// plusieurs minutes. On échange donc un petit message toutes les 2 s ; après 6 s de silence, on considère la liaison perdue.
+const SILENCE = 6000, watched = new Set();
+function watchLink(sock, lost) {
+  const w = { sock, seen: Date.now(), tick: Date.now(), sent: 0, alive: false, lost }; watched.add(w);
+  sock.addEventListener('message', e => { w.seen = Date.now(); if (typeof e.data === 'string' && e.data.includes('"pong"')) w.alive = true; });
+  w.timer = setInterval(() => {
+    const now = Date.now();
+    if (now - w.tick > 3000) w.seen = Math.max(w.seen, now - SILENCE + 2000);   // page endormie : on laisse 2 s au PC pour répondre
+    w.tick = now;
+    if (sock.readyState > 1) { unwatch(w); return; }
+    if (now - w.seen > SILENCE && (w.alive || sock.readyState === 0)) { unwatch(w); sock.onclose = sock.onerror = sock.onmessage = null; try { sock.close(); } catch (e) {} lost(); return; }
+    if (sock.readyState === 1 && now - w.sent >= 2000) { w.sent = now; sock.send('{"t":"ping"}'); }
+  }, 500);
+}
+function unwatch(w) { clearInterval(w.timer); watched.delete(w); }
+function probeLinks() {   // le réseau vient de changer, ou l'application revient à l'écran : réponse exigée en 1,5 s
+  const now = Date.now();
+  for (const w of watched) { w.seen = Math.min(w.seen, now - SILENCE + 1500); w.tick = now; if (w.sock.readyState === 1) { w.sent = now; w.sock.send('{"t":"ping"}'); } }
+  if (current && !ws && tries) { tries = 1; clearTimeout(retry); connect(); }
+}
+addEventListener('online', probeLinks);
+if (navigator.connection) navigator.connection.addEventListener('change', probeLinks);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) probeLinks(); });
+
+async function api(path, opts = {}) {
+  if ((!opts.method || opts.method === 'GET') && !opts.signal && AbortSignal.timeout) opts = { ...opts, signal: AbortSignal.timeout(8000) };   // jamais d'attente sans fin
+  const r = await fetch(path, { ...opts, headers: { 'x-token': TOKEN, 'x-session': SESSION, ...(opts.headers || {}) } });
+  const body = r.status === 204 ? null : await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 401 && body && body.detail === 'PIN requis') showLock(true);
+    else if (r.status === 401 && DEVICE && path !== '/api/login') showLock();
+    const e = new Error(r.status === 401 && !(body && body.detail === 'PIN requis') && !body.detail ? 'Jeton invalide' : (body && body.detail) || 'Erreur ' + r.status);
+    e.status = r.status; throw e;
+  }
+  if (path === '/api/status') checkVersion(body.version);
+  return body;
+}
+
+// ---- Verrouillage ----
+let digits = '';
+function drawDots() { $('dots').innerHTML = '<i></i>'.repeat(digits.length); }
+function showLock(pin, wait) {   // pin : accès reconnu, il ne manque que le PIN. wait : ne pas demander l'empreinte tout de suite
+  const dev = !!DEVICE && !pin;
+  if (dev && $('lock').classList.contains('on') && $('lock').classList.contains('dev')) return;   // plusieurs demandes refusées en même temps : un seul écran
+  stopTimer(); closeStream(); SESSION = ''; sessionStorage.removeItem('rd_session');
+  if (dev) { TOKEN = ''; sessionStorage.removeItem('rd_access'); }
+  $('lock').classList.toggle('dev', dev); $('otherPc').hidden = !multiPc();
+  digits = ''; drawDots(); $('lockMsg').textContent = ''; show('lock'); updateNet();
+  if (dev && !wait) deviceLogin();
+}
+function multiPc() { return !!(window.HoverApp && HoverApp.disconnect); }
+function lockNow() {
+  if (DEVICE) fetch('/api/device/logout', { method: 'POST', headers: { 'x-token': TOKEN } }).catch(() => {});
+  showLock(false, true);
+}
+let signing = false;
+async function deviceLogin() {   // défi du PC -> empreinte et signature dans la puce du téléphone -> accès temporaire
+  if (signing) return; signing = true; $('lockMsg').textContent = '';
+  const post = async (path, body) => {
+    const r = await fetch('/api/device/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), b = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(b.detail || 'Erreur ' + r.status); return b;
+  };
+  try {
+    const c = await post('challenge', { id: DEVICE }); checkVersion(c.version);
+    const sig = await new Promise((ok, ko) => { window.onSigned = (s, err) => s ? ok(s) : ko(new Error(err || 'Annulé')); HoverApp.sign(c.nonce); });
+    const r = await post('login', { id: DEVICE, nonce: c.nonce, sig });
+    TOKEN = r.token; sessionStorage.setItem('rd_access', TOKEN);
+    if (!categories.length) api('/api/status').then(s => { categories = [...s.categories, 'Mobile']; }).catch(() => {});
+    if (!r.unlocked) showLock(true); else if (current) { show('view'); tries = 0; connect(); } else startHome();   // on revient à la fenêtre qu'on regardait
+  } catch (e) { $('lockMsg').textContent = e.message; } finally { signing = false; }
+}
+const lockCss = document.createElement('style'); lockCss.textContent = '#unlock, #otherPc { display: none; } #lock.dev #otherPc { display: block; margin: 14px auto 0; min-height: 48px; background: none; border: 0; color: inherit; text-decoration: underline; text-underline-offset: 4px; } #lock.dev :is(#dots, #keypad) { display: none; } #lock.dev #unlock { display: block; width: 230px; min-height: 58px; margin: 26px auto 0; font-size: 18px; background: var(--accent); color: var(--on-accent, #fff); border: 0; border-radius: 18px; }'; document.head.append(lockCss);
+(function buildKeypad() {
+  const pad = $('keypad');
+  const add = (label, fn, small, primary) => { const b = document.createElement('button'); b.textContent = label; b.className = [small ? 'small' : '', primary ? 'primary' : ''].join(' ').trim(); b.onclick = fn; pad.appendChild(b); };
+  for (const d of '123456789') add(d, () => press(d));
+  add('Effacer', () => { digits = digits.slice(0, -1); drawDots(); }, true);
+  add('0', () => press('0'));
+  add('OK', submitPin, true, true);
+})();
+function press(d) { if (digits.length < 8) { digits += d; drawDots(); } }
+async function submitPin() {
+  if (digits.length < 4) { $('lockMsg').textContent = 'Le PIN contient au moins 4 chiffres.'; return; }
+  try {
+    const r = await api('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: digits }) });
+    SESSION = r.session; sessionStorage.setItem('rd_session', SESSION);
+    startHome();
+  } catch (e) { digits = ''; drawDots(); $('lockMsg').textContent = e.message; }
+}
+
+// ---- Logos officiels (servis par le PC, mis en cache dans la page) ----
+const iconUrls = new Map(), iconQueue = []; let iconBusy = 0;
+function loadIcon(key, cb) {
+  if (!key) return;
+  const u = iconUrls.get(key);
+  if (typeof u === 'string') { cb(u); return; }
+  if (Array.isArray(u)) { u.push(cb); return; }
+  iconUrls.set(key, [cb]); iconQueue.push(key); pumpIcons();
+}
+function pumpIcons() {
+  while (iconBusy < 6 && iconQueue.length) {
+    const key = iconQueue.shift(); iconBusy++;
+    fetch(`/api/icons/${key}.png`, { headers: { 'x-token': TOKEN, 'x-session': SESSION } })
+      .then(async r => {
+        const cbs = iconUrls.get(key) || [];
+        if (r.ok) { const url = URL.createObjectURL(await r.blob()); iconUrls.set(key, url); cbs.forEach(f => f(url)); }
+        else iconUrls.delete(key);
+      })
+      .catch(() => iconUrls.delete(key))
+      .finally(() => { iconBusy--; pumpIcons(); });
+  }
+}
+function paintLogo(el, key) {   // remplace l'initiale colorée par le vrai logo dès qu'il est arrivé
+  loadIcon(key, url => { el.classList.add('logo'); el.style.background = `url(${url}) center / contain no-repeat`; el.textContent = ''; });
+}
+
+// ---- App Switcher ----
+let windows = [], filter = 'Tout', categories = [], tiles = new Map(), thumbQueue = [], thumbBusy = 0;
+
+function colorOf(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 55% 45%)`; }
+function appName(w) { if (w.kind === 'browser') return w.mobile ? 'Navigateur mobile' : 'Navigateur PC'; if (w.app) return w.app; const p = w.process || '?'; return p.charAt(0).toUpperCase() + p.slice(1); }
+
+async function startHome() {
+  show('home'); if (homeTab === 'run') Skin.wait(); if (BROWSER_ON) loadShortcuts();
+  $('search').value = ''; filter = 'Tout'; loadApps();
+  await refresh(true);
+  stopTimer(); timer = setInterval(() => refresh(false), 5000);
+}
+function stopTimer() { clearInterval(timer); timer = null; }
+
+let refreshing = false, missed = 0;
+async function refresh(force) {
+  if (!$('home').classList.contains('on') || (refreshing && !force)) return;
+  refreshing = true;
+  try {
+    const t0 = performance.now();
+    await api('/api/status');   // requête légère : mesure le réseau, pas le travail du PC
+    const ms = Math.round(performance.now() - t0);
+    const wins = (await api('/api/windows')).map(w => ({ ...w, kind: 'window', key: w.hwnd }));
+    let tabs = [];
+    if (BROWSER_ON) try { tabs = await api('/api/browser/tabs'); } catch (e) {}
+    windows = [...wins, ...tabs.map(t => ({ kind: 'browser', key: 'b' + t.id, id: t.id, title: t.title, url: t.url,
+      mobile: t.mobile, process: 'Navigateur', category: 'Mobile', minimized: false }))];
+    missed = 0; $('pc').classList.remove('off'); $('pc').textContent = PC_LABEL ? `${PC_LABEL} (${ms} ms)` : `Connecté (${ms} ms)`; $('msg').textContent = '';
+    render(force);
+  } catch (e) {
+    if (e.status === 401 && e.message === 'PIN requis') return;
+    if (!e.status && ++missed < 3) { $('pc').textContent = 'Reconnexion…'; setTimeout(() => refresh(false), 800); return; }   // simple accroc du réseau : on réessaie avant d'inquiéter
+    $('pc').classList.add('off'); $('pc').textContent = 'PC injoignable'; $('msg').textContent = e.status ? e.message : 'Vérifie que le PC est allumé et que le téléphone a du réseau.';
+  } finally { refreshing = false; }
+}
+
+function render(force) {
+  if (homeTab !== 'run') return;
+  const q = $('search').value.trim().toLowerCase();
+  const counts = { Tout: windows.length };
+  for (const w of windows) counts[w.category] = (counts[w.category] || 0) + 1;
+  if (!counts[filter]) filter = 'Tout';
+  $('pills').innerHTML = '';
+  for (const c of ['Tout', ...categories.filter(c => counts[c])]) {
+    const b = document.createElement('button');
+    b.textContent = `${c} (${counts[c]})`; b.className = c === filter ? 'on' : '';
+    b.onclick = () => { filter = c; render(false); };
+    $('pills').appendChild(b);
+  }
+  const shown = windows.filter(w => (filter === 'Tout' || w.category === filter) &&
+    (!q || (w.title + ' ' + w.process).toLowerCase().includes(q)));
+  $('n').textContent = shown.length + (shown.length > 1 ? ' fenêtres' : ' fenêtre');
+  $('empty').style.display = shown.length ? 'none' : 'block';
+  const keep = new Set(shown.map(w => w.key));
+  for (const [h, t] of tiles) if (!keep.has(h)) { if (t.url) URL.revokeObjectURL(t.url); t.el.remove(); tiles.delete(h); }
+  let prev = null;
+  for (const w of shown) {
+    let t = tiles.get(w.key);
+    if (!t) {
+      const el = document.createElement('button');
+      el.className = 'tile';
+      el.innerHTML = '<div class="preview"></div><div class="top"><div class="avatar"></div><div class="names"><b></b><small></small></div></div>';
+      t = { el, url: null, at: 0 }; tiles.set(w.key, t);
+    }
+    t.el.onclick = () => openWindow(w);
+    const av = t.el.querySelector('.avatar');
+    av.textContent = appName(w).charAt(0); av.style.background = colorOf(w.process);
+    paintLogo(av, w.kind === 'browser' ? edgeIcon() : w.icon);
+    t.el.querySelector('b').textContent = appName(w);
+    t.el.querySelector('small').textContent = w.title;
+    const pv = t.el.querySelector('.preview');
+    if (!t.url) pv.textContent = w.minimized ? 'Réduite' : '';
+    // ordre : on ne déplace une tuile que si besoin (garde le défilement stable)
+    const want = prev ? prev.nextSibling : $('grid').firstChild;
+    if (t.el !== want) $('grid').insertBefore(t.el, want);
+    prev = t.el;
+    if (!w.minimized && (force || Date.now() - t.at > 6000)) queueThumb(w, t);
+  }
+  Skin.render(force);
+}
+$('search').addEventListener('input', () => { if (homeTab === 'run') render(false); else renderApps(); });
+
+// ---- Liste de toutes les applications installées ----
+let homeTab = 'run', apps = [];
+function edgeIcon() { const e = apps.find(a => /edge/i.test(a.name)); return e ? e.icon : null; }
+function setHomeTab(t) {
+  homeTab = t; document.body.classList.toggle('appsTab', t === 'apps');
+  $('runView').style.display = t === 'run' ? '' : 'none'; $('appsView').style.display = t === 'apps' ? '' : 'none';
+  $('segRun').classList.toggle('on', t === 'run'); $('segApps').classList.toggle('on', t === 'apps');
+  $('search').placeholder = t === 'run' ? 'Rechercher une fenêtre…' : 'Rechercher une application…'; $('search').value = '';
+  if (t === 'run') render(true); else loadApps();
+}
+async function loadApps() {
+  try { apps = await api('/api/apps'); } catch (e) { if (homeTab === 'apps') $('msg').textContent = e.message; return; }
+  if (homeTab === 'apps') renderApps(); Skin.apps();
+}
+function appRow(a) {
+  const row = document.createElement('div'); row.className = 'approw'; row.setAttribute('role', 'button');
+  row.innerHTML = '<div class="avatar"></div><div class="names"><b></b><small></small></div><button class="star" aria-label="Favori">★</button>';
+  const av = row.querySelector('.avatar'); av.textContent = a.name.charAt(0).toUpperCase(); av.style.background = colorOf(a.name); paintLogo(av, a.icon);
+  row.querySelector('b').textContent = a.name;
+  const sm = row.querySelector('small'); sm.textContent = a.running ? 'En cours' : (a.store ? 'Application du Store' : 'Installée'); if (a.running) sm.className = 'live';
+  const star = row.querySelector('.star'); star.classList.toggle('on', a.favorite);
+  star.onclick = async ev => {
+    ev.stopPropagation(); a.favorite = !a.favorite;
+    try { await api(`/api/apps/${a.id}/favorite`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: a.favorite }) }); } catch (e) { a.favorite = !a.favorite; }
+    renderApps();
+  };
+  row.onclick = () => launchApp(a);
+  return row;
+}
+function renderApps() {
+  const q = $('search').value.trim().toLowerCase(), list = $('appList'); list.innerHTML = '';
+  const shown = apps.filter(a => !q || a.name.toLowerCase().includes(q));
+  $('appsEmpty').style.display = shown.length ? 'none' : 'block';
+  $('appsEmpty').textContent = apps.length ? 'Aucune application ne correspond.' : 'Aucune application trouvée sur ce PC.';
+  const favs = shown.filter(a => a.favorite);
+  const section = (title, items) => { if (!items.length) return; const h = document.createElement('div'); h.className = 'letter'; h.textContent = title; list.appendChild(h); items.forEach(a => list.appendChild(appRow(a))); };
+  section('★ FAVORIS', favs);
+  const groups = new Map();
+  for (const a of shown) { const l = /[A-Za-z]/.test(a.name[0]) ? a.name[0].toUpperCase() : '#'; (groups.get(l) || groups.set(l, []).get(l)).push(a); }
+  for (const [l, items] of groups) section(l, items);
+}
+async function launchApp(a) {
+  const before = new Set((await api('/api/windows').catch(() => [])).map(w => w.hwnd));
+  const open = w => openWindow({ ...w, kind: 'window', key: w.hwnd });
+  if (a.running) {   // déjà ouverte : on affiche sa fenêtre, sans relancer
+    const cur = (await api('/api/windows').catch(() => [])).find(w => w.icon === a.icon);
+    if (cur) { open(cur); return; }
+  }
+  $('msg').style.color = 'var(--muted)'; $('msg').textContent = 'Lancement de ' + a.name + '…';
+  try { await api(`/api/apps/${a.id}/launch`, { method: 'POST' }); } catch (e) { $('msg').style.color = ''; $('msg').textContent = e.message; return; }
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20000) {   // on attend que sa fenêtre apparaisse, puis on l'affiche
+    await new Promise(r => setTimeout(r, 700));
+    const fresh = (await api('/api/windows').catch(() => [])).filter(w => !before.has(w.hwnd));
+    const w = fresh.find(x => x.icon === a.icon) || (Date.now() - t0 > 4000 && fresh.length === 1 ? fresh[0] : null);
+    if (w) { $('msg').textContent = ''; open(w); return; }
+  }
+  $('msg').style.color = ''; $('msg').textContent = a.name + ' est lancée, mais aucune fenêtre n\'est apparue.'; setHomeTab('run');
+}
+
+function queueThumb(w, t) { t.at = Date.now(); thumbQueue.push([w, t]); pumpThumbs(); }
+async function pumpThumbs() {
+  while (thumbBusy < 2 && thumbQueue.length) {
+    const [w, t] = thumbQueue.shift(); thumbBusy++;
+    fetch(w.kind === 'browser' ? `/api/browser/tabs/${w.id}/thumb` : `/api/windows/${w.hwnd}/thumb`, { headers: { 'x-token': TOKEN, 'x-session': SESSION } })
+      .then(async r => {
+        if (r.status !== 200 || !t.el.isConnected) return;
+        const url = URL.createObjectURL(await r.blob());
+        t.el.querySelector('.preview').style.backgroundImage = `url(${url})`;
+        t.el.querySelector('.preview').textContent = '';
+        if (t.url) URL.revokeObjectURL(t.url);
+        t.url = url; Skin.paint(w.key, url);
+      })
+      .catch(() => {})
+      .finally(() => { thumbBusy--; pumpThumbs(); });
+  }
+}
+
+// ---- Vue d'une fenêtre ----
+let carryMode = null;   // format de la fenêtre quittée, reporté sur la suivante quand on change d'onglet
+async function openWindow(w) {
+  current = w; lastWin = w; stopTimer();
+  if (browserFs && !document.fullscreenElement) {   // plein écran du navigateur
+    try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) {}
+  }
+  $('title').textContent = w.title;
+  show('view');
+  const br = w.kind === 'browser';
+  $('view').classList.remove('menu', 'keysOn');
+  setFull(fullPref, false);
+  zoom = 1; closeSize(); sizePending = null; syncFit(w.size || (w.fitted ? 'fit' : null)); wantMode = w.size || (w.fitted ? 'fit' : null);
+  $('view').classList.toggle('br', br);
+  $('modeBtn').style.display = br ? 'none' : '';
+  $('cursor').style.display = 'none'; lastCursor = null;
+  if (br) { if (mode === 'pad') toggleMode(); $('url').value = w.url || ''; }
+  else {
+    try { await api('/api/windows/' + w.hwnd + '/focus', { method: 'POST' }); } catch (e) {}
+    if ((autoFit || carryMode) && !w.fitted && current === w) await applySize(carryMode || 'fit');
+    carryMode = null;   // la fenêtre prend la forme du téléphone avant le premier affichage
+  }
+  connect();
+}
+// « Adapter » : la vraie fenêtre du PC change de format (téléphone, adapté, écran entier, ordinateur) ou retrouve sa taille d'origine
+const SIZE_LABEL = { phone: 'Téléphone', fit: 'Adapté', screen: 'Écran', desktop: 'Ordinateur 1080p' };
+function syncFit(mode) {
+  if (!mode) wantMode = null;
+  const on = !!mode; if (current) { current.fitted = on; current.size = mode || null; }
+  const lb = on ? (SIZE_LABEL[mode] || 'Adapté') : 'Adapter';
+  for (const id of ['wSize', 'fsSize']) $(id).classList.toggle('on', on);
+  $('wSize').textContent = lb; $('fsSize').querySelector('.lb').textContent = Skin.on() ? 'Adapter' : lb; $('fsSize').querySelector('.st').textContent = on ? lb : '';
+  document.querySelectorAll('.szOpt').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+}
+function openSize() { toggleMenu(false); if (current && current.kind !== 'browser') { syncFit(current.size || (current.fitted ? 'fit' : null)); $('sizeSheet').classList.add('open'); } }
+function closeSize() { $('sizeSheet').classList.remove('open'); }
+let sizeBusy = false, sizePending = null, wantMode = null;   // wantMode : format choisi (la fenêtre le suit tant que la zone d'affichage change)
+async function applySize(mode) {
+  const w = current; if (!w || w.kind === 'browser') return;
+  if (mode === 'origin') { closeSize(); wantMode = null; await restoreAll(); return; }
+  closeSize();
+  if (sizeBusy) { sizePending = mode; return; }   // un réglage est en cours : on enchaîne dès qu'il est fini
+  sizeBusy = true; wantMode = mode; $('status').textContent = mode === 'phone' ? 'rotation…' : '…';
+  try {
+    const st = $('stage'); fitAspect = st.clientWidth / st.clientHeight;
+    await api(`/api/windows/${w.hwnd}/size`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode, w: st.clientWidth, h: st.clientHeight }) });
+    if (current === w) syncFit(mode);
+    $('status').textContent = '●';
+  } catch (e) { $('status').textContent = e.message; toast(e.message); }
+  sizeBusy = false;
+  if (sizePending) { const m = sizePending; sizePending = null; applySize(m); }
+}
+function fitNow() { return applySize(wantMode === 'phone' ? 'phone' : 'fit'); }   // ré-adapte à la forme actuelle de la zone d'affichage
+async function restoreAll() {   // remet l'écran du PC à l'horizontale (s'il avait pivoté) puis la fenêtre comme avant
+  try { await api(`/api/windows/${current.hwnd}/restore`, { method: 'POST' }); syncFit(null); } catch (e) { $('status').textContent = e.message; }
+}
+// Téléphone tourné (vidéo en paysage) : une fenêtre au format téléphone suit la nouvelle forme de l'écran
+// (aussi quand le clavier s'ouvre ou se ferme : la zone d'affichage change de forme, la fenêtre la suit pour éviter les bandes noires)
+let fitAspect = 0, seenAspect = 0, lastFit = 0;
+// On surveille la forme de la zone d'affichage toutes les 400 ms (plus fiable que les événements : le clavier Android n'en envoie pas toujours)
+setInterval(() => {
+  const st = $('stage'); if (!current || current.kind === 'browser' || sizeBusy || !(wantMode === 'fit' || wantMode === 'phone') || st.clientHeight < 50) return;
+  const a = st.clientWidth / st.clientHeight;
+  if (fitAspect && Math.abs(a - fitAspect) / fitAspect <= 0.03) { seenAspect = 0; return; }
+  // la zone doit rester de la même forme 2 relevés de suite (clavier fini de s'ouvrir) et 1,5 s s'écoulent entre deux réglages : plus de va-et-vient
+  if (!seenAspect || Math.abs(a - seenAspect) / seenAspect > 0.03) { seenAspect = a; return; }
+  if (Date.now() - lastFit < 1500) return;
+  seenAspect = 0; lastFit = Date.now(); fitNow();
+}, 400);
+function closeStream() { clearTimeout(retry); clearTimeout(notice); notice = 0; if (ws) { ws.onclose = null; ws.close(); ws = null; } Video.reset(); }
+// La page émulée prend la forme exacte de la zone d'affichage : on voit tout, sans défilement parasite
+let vpTimer = 0;
+function syncViewport() {
+  clearTimeout(vpTimer);
+  vpTimer = setTimeout(() => {
+    if (!current || current.kind !== 'browser') return;
+    const st = $('stage'); if (st.clientWidth > 50 && st.clientHeight > 50) send({ t: 'viewport', w: st.clientWidth, h: st.clientHeight });
+  }, 250);
+}
+new ResizeObserver(() => { syncViewport(); layoutStage(); }).observe($('stage'));
+// L'image tient entière dans la zone d'affichage (sans bandes inutiles) ; le zoom à deux doigts l'agrandit jusqu'à x4
+let zoom = 1;
+function layoutStage() {
+  const st = $('stage'), cw = canvas.width, ch = canvas.height; if (!cw || !ch || st.clientWidth < 10) return;
+  const base = Math.min(st.clientWidth, st.clientHeight * cw / ch);
+  $('wrap').style.width = Math.round(base * zoom) + 'px';
+}
+window.addEventListener('resize', syncViewport);
+
+// ---- Plein écran du navigateur mobile ----
+let fullPref = true;   // l'écran est toujours plein : commandes dans la bulle déplaçable
+function setFull(on, remember = true) {
+  on = true;
+  $('view').classList.toggle('full', on);
+  if (!on) { $('view').classList.remove('menu', 'keysOn'); $('fab').classList.remove('open'); }
+}
+document.addEventListener('pointerup', () => {
+  if (browserFs && !document.fullscreenElement) {   // au premier appui n'importe où (accueil compris) : le plein écran doit suivre un geste
+    try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) {}
+  }
+});
+function toggleMenu(force) {
+  const v = $('view'), open = force === undefined ? !v.classList.contains('menu') : force;
+  v.classList.toggle('menu', open); $('fab').classList.toggle('open', open);
+  if (!open && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (open) Skin.head();
+  syncMenu(); placeMenu();
+}
+// Bulle déplaçable : position mémorisée en fraction de l'écran (elle reste au même endroit si le clavier change la hauteur)
+const FAB = 52;
+let fabPos = (() => { try { return JSON.parse(localStorage.getItem('rd_fab')) || { fx: 1, fy: .72 }; } catch (e) { return { fx: 1, fy: .72 }; } })();
+function placeFab() {
+  const o = $('view').classList.contains('menu') && Skin.fabAt(fabPos);   // certains styles rangent la bulle au bord pendant que le menu est ouvert
+  if (o) { $('fab').style.transform = `translate(${o.x}px, ${o.y}px)`; return o; }
+  const x = Math.min(Math.max(8, fabPos.fx * (innerWidth - FAB)), innerWidth - FAB - 8), y = Math.min(Math.max(8, fabPos.fy * (innerHeight - FAB)), innerHeight - FAB - 8);
+  $('fab').style.transform = `translate(${x}px, ${y}px)`; return { x, y };
+}
+function placeMenu() {   // le panneau s'ouvre contre la bulle, au-dessus ou en dessous selon la place
+  const m = $('fsMenu'); if (!$('view').classList.contains('menu')) { placeFab(); return; }
+  if (Skin.placeMenu(placeFab())) return;
+  const { x, y } = placeFab(), w = m.offsetWidth, h = m.offsetHeight;
+  const top = y - h - 10 >= 8 ? y - h - 10 : Math.min(y + FAB + 10, innerHeight - h - 8);
+  m.style.left = Math.min(Math.max(8, x + FAB - w), innerWidth - w - 8) + 'px'; m.style.top = Math.max(8, top) + 'px';
+}
+(() => {
+  const fab = $('fab'); let g = null;
+  fab.addEventListener('pointerdown', e => { fab.setPointerCapture(e.pointerId); const r = placeFab(); g = { sx: e.clientX, sy: e.clientY, x: r.x, y: r.y, moved: false }; });
+  fab.addEventListener('pointermove', e => {
+    if (!g) return;
+    const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+    if (!g.moved && Math.hypot(dx, dy) < 8) return;
+    g.moved = true; fab.classList.add('drag');
+    fabPos = { fx: Math.min(1, Math.max(0, (g.x + dx) / (innerWidth - FAB))), fy: Math.min(1, Math.max(0, (g.y + dy) / (innerHeight - FAB))) };
+    placeFab(); placeMenu();
+  });
+  const end = e => {
+    if (!g) return; const moved = g.moved; g = null; fab.classList.remove('drag');
+    if (moved) localStorage.setItem('rd_fab', JSON.stringify(fabPos)); else toggleMenu();
+  };
+  fab.addEventListener('pointerup', end); fab.addEventListener('pointercancel', () => { g = null; fab.classList.remove('drag'); });
+  addEventListener('resize', () => { placeFab(); placeMenu(); });
+  placeFab();
+})();
+function menuKeyboard() { if (!Skin.on()) { toggleKeyboard(); return; } toggleMenu(false); showKeyboard(); }   // le menu se ferme d'abord : le fermer retire le focus
+function toggleKeys() { $('view').classList.toggle('keysOn'); syncMenu(); }
+function syncMenu() {
+  $('fsSound').classList.toggle('on', !!aws); $('fsSound').querySelector('.st').textContent = aws ? 'Activé' : '';
+  $('fsKeys').classList.toggle('on', $('view').classList.contains('keysOn'));
+  const kb = document.activeElement === $('kbCap') && $('kbCap').inputMode !== 'none';
+  $('fsKb').classList.toggle('on', kb); $('kbBtn').classList.toggle('on', kb);
+}
+$('screen').addEventListener('pointerdown', () => { if ($('view').classList.contains('menu')) toggleMenu(false); });
+
+let toastTimer = 0;
+function toast(msg, ms = 3000) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, ms); }
+
+// ---- Son du PC sur le téléphone (le PC se tait pendant ce temps) ----
+let aws = null, actx = null, afmt = null, anext = 0, again = null;
+let sndVol = Math.min(1, Math.max(0, parseFloat(localStorage.getItem('rd_vol') ?? '1'))); if (isNaN(sndVol)) sndVol = 1;
+function setVol(v) { sndVol = v; localStorage.setItem('rd_vol', v); $('vol').value = v * 100; $('vol').style.setProperty('--v', v * 100 + '%'); if (again) again.gain.value = v; }
+setVol(sndVol);
+let soundTries = 0;
+function startSound(again_) {   // again_ : reprise après une coupure, on garde la sortie audio déjà ouverte
+  if (!again_) soundTries = 0;
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  let sock;
+  try { sock = new WebSocket(`${proto}://${location.host}/wsaudio?token=${encodeURIComponent(TOKEN)}&session=${encodeURIComponent(SESSION)}`); }
+  catch (e) { toast('Son : connexion impossible'); return; }
+  aws = sock; sock.binaryType = 'arraybuffer'; afmt = null; anext = 0; syncMenu(); if (!again_) toast('Son : connexion…');
+  watchLink(sock, () => lostSound(sock));
+  if (!actx) try { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume().catch(() => {}); again = actx.createGain(); again.gain.value = sndVol; again.connect(actx.destination); }   // dans le geste de l'utilisateur, sans attendre
+  catch (e) { toast('Son : audio du navigateur indisponible'); stopSound(); return; }
+  let got = 0;
+  sock.onmessage = e => {
+    if (typeof e.data === 'string') { const m = JSON.parse(e.data); if (m.type === 'pong') return; afmt = m; soundTries = 0; if (!again_) toast('Son du PC activé (le PC est en sourdine)'); return; }
+    if (!afmt || !actx) return;
+    if (actx.state !== 'running') actx.resume().catch(() => {});
+    const i16 = new Int16Array(e.data), ch = afmt.channels, n = Math.floor(i16.length / ch), t = actx.currentTime;
+    if (!got++) $('fab').classList.add('snd');
+    if (anext - t > 0.6) return;                  // trop de retard accumulé : on jette ce morceau pour rattraper le direct
+    if (anext < t + 0.02) anext = t + 0.15;       // (re)démarrage : petite réserve contre les saccades
+    const buf = actx.createBuffer(ch, n, afmt.rate);
+    for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = i16[i * ch + c] / 32768; }
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(again); src.start(anext); anext += buf.duration;
+  };
+  sock.onclose = ev => { if (aws === sock && ev.code !== 4500 && ev.code !== 4401) lostSound(sock); else if (aws === sock) { stopSound(); toast(ev.code === 4500 ? 'Son : aucune carte son capturable sur le PC' : ev.code === 4401 ? 'Son : session expirée, reconnecte-toi' : 'Son coupé'); } };
+}
+function lostSound(sock) {
+  if (aws !== sock) return;
+  if (++soundTries > 12) { stopSound(); toast('Son coupé'); return; }
+  setTimeout(() => { if (aws === sock) startSound(true); }, Math.min(2000, 250 * soundTries));
+}
+function stopSound() {
+  const sock = aws; aws = null;
+  if (sock) { sock.onclose = null; try { sock.close(); } catch (e) {} }
+  if (actx) { try { actx.close(); } catch (e) {} actx = null; again = null; }
+  $('fab').classList.remove('snd'); syncMenu();
+}
+function toggleSound() { if (aws) stopSound(); else startSound(); }
+
+// ---- Changer de fenêtre sans repasser par l'accueil ----
+function closeTabs() { $('tabSheet').classList.remove('open'); }
+async function openTabs() {
+  toggleMenu(false); $('tabSheet').classList.add('open');
+  const list = $('tabList'); list.textContent = 'Chargement…';
+  try {
+    const wins = (await api('/api/windows')).map(w => ({ ...w, kind: 'window', key: w.hwnd }));
+    let tabs = []; if (BROWSER_ON) try { tabs = await api('/api/browser/tabs'); } catch (e) {}
+    const all = [...wins, ...tabs.map(t => ({ kind: 'browser', key: 'b' + t.id, id: t.id, title: t.title, url: t.url, mobile: t.mobile, process: 'Navigateur', minimized: false }))];
+    list.textContent = '';
+    for (const w of all) {
+      const cur = current && w.kind === current.kind && (w.kind === 'browser' ? w.id === current.id : w.hwnd === current.hwnd);
+      const row = document.createElement('div'); row.className = 'approw' + (cur ? ' cur' : ''); row.setAttribute('role', 'button');
+      row.innerHTML = '<div class="avatar"></div><div class="names"><b></b><small></small></div>';
+      const av = row.querySelector('.avatar'); av.textContent = appName(w).charAt(0); av.style.background = colorOf(w.process || 'x'); paintLogo(av, w.kind === 'browser' ? edgeIcon() : w.icon);
+      row.querySelector('b').textContent = appName(w);
+      const sm = row.querySelector('small'); sm.textContent = cur ? 'Affichée' : (w.minimized ? 'Réduite · ' : '') + w.title; if (cur) sm.className = 'live';
+      row.onclick = () => switchTo(w, cur);
+      list.appendChild(row);
+    }
+    if (!all.length) list.textContent = 'Aucune fenêtre ouverte.';
+  } catch (e) { list.textContent = e.message; }
+}
+async function switchTo(w, isCurrent) {
+  closeTabs(); if (isCurrent) return;
+  kbManual = false; kbCap.blur(); if (dragging) toggleDrag();
+  const left = current; carryMode = left && left.kind !== 'browser' ? wantMode : null;
+  current = null; closeStream();
+  if (left && left.kind !== 'browser' && (left.fitted || left.rotated)) { try { await api(`/api/windows/${left.hwnd}/restore?keep_display=1`, { method: 'POST' }); } catch (e) {} }
+  wantMode = null; sizePending = null;
+  await openWindow(w); carryMode = null;
+}
+
+function closeView() {
+  stopSound();   // le PC retrouve son son
+  kbManual = false; kbCap.blur();
+  $('view').classList.remove('menu', 'keysOn'); $('fab').classList.remove('open');
+  const left = current; current = null; closeStream();
+  if (left && left.kind !== 'browser' && (left.fitted || left.rotated)) api(`/api/windows/${left.hwnd}/restore`, { method: 'POST' }).catch(() => {}); closeSize();   // l'écran et la fenêtre retrouvent leur état d'origine
+  if (dragging) toggleDrag();
+  startHome();
+}
+
+// ---- Images reçues : JPEG nets quand c'est calme, vidéo H.264 (décodée par la puce du téléphone) quand ça bouge ----
+// Chaque image porte un numéro ; on accuse réception pour que le PC ne prenne jamais d'avance (pas de retard qui s'accumule).
+const Video = (() => {
+  let dec = null, fed = 0, shown = 0, next = null, raf = 0, needKey = true, ok = false, fails = 0;
+  // Décodeur disponible seulement sur une adresse sûre (HTTPS, ou adresse locale de l'application Android)
+  const ready = (async () => {
+    try { ok = !!window.VideoDecoder && (await VideoDecoder.isConfigSupported({ codec: 'avc1.42002a', optimizeForLatency: true })).supported; } catch (e) { ok = false; }
+  })();
+  const ack = n => send({ t: 'ack', n });
+  function paint() {
+    raf = 0; if (!next) return;
+    const { n, img } = next; next = null; shown = n;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height); img.close();
+  }
+  function present(n, img) {   // une seule image par rafraîchissement : la plus récente
+    if (n <= shown || (next && n < next.n)) { img.close(); return; }
+    if (next) next.img.close();
+    next = { n, img }; if (!raf) raf = requestAnimationFrame(paint);
+  }
+  function drop() { if (dec) { const d = dec; dec = null; try { d.close(); } catch (e) {} } needKey = true; }
+  function failed(e) {
+    console.warn('vidéo', e); drop();
+    if (++fails >= 3) { ok = false; closeStream(); connect(); } else send({ t: 'keyframe' });   // décidément non : retour aux images
+  }
+  return {
+    ready, get ok() { return ok; },
+    reset() { drop(); fed = shown = 0; if (next) { next.img.close(); next = null; } },
+    codec(codec) {
+      drop();
+      const d = dec = new VideoDecoder({ output: f => { if (d === dec) { fails = 0; present(f.timestamp, f); } else f.close(); }, error: e => { if (d === dec) failed(e); } });
+      d.ondequeue = () => { if (d === dec) ack(fed - d.decodeQueueSize); };
+      try { d.configure({ codec, optimizeForLatency: true }); } catch (e) { failed(e); }
+    },
+    async frame(buf) {
+      const h = new DataView(buf), kind = h.getUint8(0), n = h.getUint32(1), sock = ws;
+      if (kind === 0) {
+        const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, 5)], { type: 'image/jpeg' }));
+        if (sock !== ws) { bmp.close(); return; }
+        ack(n); present(n, bmp); return;
+      }
+      if (!dec || (needKey && kind !== 2)) { ack(n); return; }
+      needKey = false; fed = n;
+      try { dec.decode(new EncodedVideoChunk({ type: kind === 2 ? 'key' : 'delta', timestamp: n, data: new Uint8Array(buf, 5) })); } catch (e) { failed(e); }
+    },
+  };
+})();
+
+async function connect() {
+  const target = current; await Video.ready;
+  if (!current || current !== target || (DEVICE && !TOKEN)) return;
+  closeStream();
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const numbered = current.kind !== 'browser', path = current.kind === 'browser' ? `/ws/browser/${current.id}` : `/ws/${current.hwnd}`;
+  ws = new WebSocket(`${proto}://${location.host}${path}?token=${encodeURIComponent(TOKEN)}&session=${encodeURIComponent(SESSION)}&quality=${imgQuality === 'fluide' ? 70 : 88}&max_width=${imgQuality === 'fluide' ? 1280 : 2000}${numbered ? '&v=2&h264=' + Video.ok : ''}`);
+  ws.binaryType = numbered ? 'arraybuffer' : 'blob';
+  const sock = ws;
+  ws.onopen = () => { $('status').textContent = '●'; if (tries >= 2) toast('Reconnecté', 1200); setTimeout(() => { if (ws === sock) tries = 0; }, 3000); syncViewport(); };
+  if (numbered) watchLink(sock, () => lostLink(sock));
+  ws.onmessage = async ev => {
+    if (typeof ev.data === 'string') {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'minimized' && current && current.kind !== 'browser') { closeView(); return; }   // fenêtre réduite sur le PC : retour à l'accueil
+      if (m.type === 'geometry') { canvas.width = m.width; canvas.height = m.height; zoom = 1; layoutStage(); }
+      if (m.type === 'closed') { $('status').textContent = 'fermé'; if (current && current.kind === 'browser') closeView(); }
+      if (m.type === 'codec') Video.codec(m.codec);
+      if (m.type === 'input') remoteInput(m.on);
+      if (m.type === 'info') { $('title').textContent = m.title; if (document.activeElement !== $('url')) $('url').value = m.url; }
+      if (m.type === 'cursor') { lastCursor = m.x === null ? null : m; drawCursor(); }
+      return;
+    }
+    if (numbered) { Video.frame(ev.data).catch(e => console.warn('image', e)); return; }
+    const bmp = await createImageBitmap(ev.data);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+  };
+  ws.onclose = ev => {
+    if (ev.code === 4401) { showLock(); return; }                                   // session expirée
+    if (ev.code === 4404) { $('status').textContent = 'introuvable'; return; }       // fenêtre ou onglet disparu : inutile de réessayer
+    lostLink(sock);
+  };
+}
+// Liaison perdue : la dernière image reste affichée, et on réessaie tout de suite, puis de moins en moins souvent
+function lostLink(sock) {
+  if (ws !== sock || !current) return;
+  closeStream(); $('status').textContent = '○ reconnexion…'; tries++;
+  if (tries >= 2) { toast('Reconnexion au PC…', 5000); api('/api/status').catch(() => {}); }   // accès expiré : l'écran de déverrouillage s'ouvre
+  retry = setTimeout(connect, [50, 500, 1000, 2000][Math.min(tries - 1, 3)]);
+}
+
+// La souris du PC n'est montrée qu'en mode Trackpad (repère du pavé) ; en mode tactile on touche directement l'image
+let lastCursor = null;
+function drawCursor() {
+  const c = $('cursor');
+  if (!lastCursor || mode !== 'pad') { c.style.display = 'none'; return; }
+  c.style.display = 'block'; c.style.left = lastCursor.x * 100 + '%'; c.style.top = lastCursor.y * 100 + '%';
+}
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function key(...keys) { send({ t: 'key', keys }); }
+// ---- Clavier du téléphone : frappe directe ----
+// Un champ invisible reçoit la frappe ; chaque changement est recopié tel quel dans la page distante
+// (lettres ajoutées, retours arrière, remplacements de l'auto-correction). Un caractère « sentinelle » invisible
+// permet de détecter un retour arrière même quand rien n'a été tapé.
+const kbCap = $('kbCap'), SENT = '\u200b';
+let kbPrev = SENT, kbManual = false;
+function kbReset() { kbCap.value = SENT; kbPrev = SENT; try { kbCap.setSelectionRange(1, 1); } catch (e) {} }
+function showKeyboard() { kbManual = true; kbCap.inputMode = 'text'; kbReset(); kbCap.focus({ preventScroll: true }); syncMenu(); }
+function hideKeyboard() { kbManual = false; kbCap.blur(); syncMenu(); }
+function toggleKeyboard() {
+  if (document.activeElement === kbCap && kbCap.inputMode !== 'none') hideKeyboard(); else showKeyboard();
+}
+// Appui sur la page (dans un geste de l'utilisateur) : on prend le focus SANS clavier ; le clavier n'apparaît que
+// si le serveur confirme qu'un champ de saisie est actif (voir le message « input »).
+function armKeyboard() { if (kbManual) return; kbCap.inputMode = 'none'; kbReset(); kbCap.focus({ preventScroll: true }); }
+function remoteInput(on) {
+  if (kbManual) return;
+  if (on) { kbCap.inputMode = 'text'; kbReset(); if (document.activeElement !== kbCap) kbCap.focus({ preventScroll: true }); }
+  else { kbCap.inputMode = 'none'; kbCap.blur(); }
+  syncMenu();
+}
+kbCap.addEventListener('input', () => {
+  const v = kbCap.value;
+  let i = 0; while (i < kbPrev.length && i < v.length && kbPrev[i] === v[i]) i++;
+  let del = kbPrev.length - i;
+  if (i === 0) del = Math.max(kbPrev.length - 1, 1);   // la sentinelle elle-même n'existe pas dans la page
+  const ins = v.slice(i === 0 ? 0 : i).replace(new RegExp(SENT, 'g'), '');
+  for (let k = 0; k < Math.min(del, 200); k++) key('backspace');
+  if (ins) send({ t: 'text', text: ins });
+  kbPrev = v;
+  if (i === 0 || v.length > 60) kbReset();
+});
+kbCap.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); key('enter'); } });
+kbCap.addEventListener('blur', () => { kbManual = false; syncMenu(); });
+
+// ---- Navigateur mobile ----
+let shortcutsLoaded = false;
+async function loadShortcuts() {
+  if (shortcutsLoaded) return;
+  try {
+    const list = await api('/api/browser/shortcuts');
+    $('shortcuts').innerHTML = '';
+    for (const s of list) {
+      const b = document.createElement('button');
+      b.innerHTML = '<div class="avatar"></div><span></span>';
+      b.querySelector('.avatar').textContent = s.name.charAt(0);
+      b.querySelector('.avatar').style.background = colorOf(s.name);
+      b.querySelector('span').textContent = s.name;
+      b.onclick = () => launch(s);
+      $('shortcuts').appendChild(b);
+    }
+    shortcutsLoaded = true;
+  } catch (e) {}
+}
+async function launch(s) {
+  $('msg').style.color = 'var(--muted)'; $('msg').textContent = 'Ouverture de ' + s.name + '…';
+  try {
+    const t = await api('/api/browser/tabs', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url: s.url, mobile: s.mobile, ...(fullPref ? { w: innerWidth, h: innerHeight } : {}) }) });   // en plein écran, la page naît à la bonne forme
+    $('msg').textContent = ''; $('msg').style.color = '';
+    openWindow({ kind: 'browser', id: t.id, title: t.title, url: t.url, mobile: t.mobile });
+  } catch (e) { $('msg').style.color = ''; $('msg').textContent = e.message; }
+}
+async function bnav(action) { try { await api(`/api/browser/tabs/${current.id}/nav`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) }); } catch (e) {} }
+async function bgo() {
+  const v = $('url').value.trim(); if (!v) return;
+  $('url').blur();
+  try { await api(`/api/browser/tabs/${current.id}/go`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: v }) }); }
+  catch (e) { $('status').textContent = e.message; }
+}
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') bgo(); });
+async function closeTab() {
+  const id = current.id;
+  try { await api('/api/browser/tabs/' + id, { method: 'DELETE' }); } catch (e) {}
+  closeView();
+}
+
+// Toucher : tap = clic, appui long = clic droit, glisser = défilement
+const canvas = $('screen'), ctx = canvas.getContext('2d');
+let touch = null;
+function norm(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; }
+// Pincement à deux doigts (fenêtres du PC) : zoom et déplacement dans l'image
+const pts = new Map(); let pinch = null;
+function pinchState() { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; }
+canvas.addEventListener('pointerdown', e => {
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2 && current && current.kind !== 'browser') {   // 2e doigt : on annule le geste en cours et on passe en pincement
+    touch = null; cancelAnimationFrame(flingRaf);
+    const p = pinchState(), wr = $('wrap').getBoundingClientRect();
+    pinch = { d: p.d, z: zoom, fx: (p.cx - wr.left) / wr.width, fy: (p.cy - wr.top) / wr.height };   // point de l'image sous les doigts au départ
+    return;
+  }
+  if (pts.size > 1) return;
+  if (mode === 'pad') return;   // en mode Trackpad, l'image n'est pas tactile
+  canvas.setPointerCapture(e.pointerId);
+  cancelAnimationFrame(flingRaf); vel = 0; pendDy = 0; lastMoveT = performance.now();
+  const t = touch = { ...norm(e), sy: e.clientY, last: e.clientY, t: Date.now(), moved: false, acc: 0 };
+  setTimeout(() => { if (touch === t && !t.moved) buzz('heavy'); }, 501);   // à partir d'ici, lâcher fait un clic droit
+});
+// Défilement des onglets du navigateur : suit le doigt pixel par pixel (envoi regroupé à chaque image), puis inertie.
+let pendDy = 0, flingRaf = 0, vel = 0, lastMoveT = 0;
+function pagePx(screenPx) { const r = canvas.getBoundingClientRect(); return screenPx * ((canvas.width / (current && current.mobile === false ? 1 : 2)) / r.width); }
+function flushScroll() { scrollRaf = 0; if (pendDy && touch) { send({ t: 'scroll', x: touch.x, y: touch.y, dy: pendDy }); pendDy = 0; } }
+let scrollRaf = 0;
+function fling(x, y) {
+  cancelAnimationFrame(flingRaf);
+  let v = vel, prev = performance.now();
+  const step = now => {
+    const dt = Math.min(now - prev, 50); prev = now;
+    v *= Math.pow(0.0015, dt / 1000);               // frottement : la vitesse est divisée par ~650 en 1 s
+    if (Math.abs(v) < 0.02 || !current) return;
+    send({ t: 'scroll', x, y, dy: v * dt });
+    flingRaf = requestAnimationFrame(step);
+  };
+  flingRaf = requestAnimationFrame(step);
+}
+canvas.addEventListener('pointermove', e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pts.size === 2) {
+    const st = $('stage'), p = pinchState();
+    zoom = Math.min(4, Math.max(1, pinch.z * p.d / pinch.d)); layoutStage();
+    const nw = $('wrap').getBoundingClientRect();   // le point d'image saisi au départ reste sous les doigts : zoom ET déplacement à deux doigts
+    st.scrollLeft += nw.left + pinch.fx * nw.width - p.cx; st.scrollTop += nw.top + pinch.fy * nw.height - p.cy;
+    return;
+  }
+  if (!touch) return;
+  if (current && current.kind !== 'browser') {   // fenêtres du PC : crans de molette
+    if (Math.abs(e.clientY - touch.sy) > 10 || touch.moved) {
+      touch.moved = true;
+      touch.acc += (e.clientY - touch.last) / 40;   // 40 px de glissement = 1 cran de molette
+      touch.last = e.clientY;
+      const n = Math.trunc(touch.acc);
+      if (n) { send({ t: 'scroll', x: touch.x, y: touch.y, notches: n }); touch.acc -= n; }
+    }
+    return;
+  }
+  if (Math.abs(e.clientY - touch.sy) > 10 || touch.moved) {
+    const d = pagePx(e.clientY - touch.last);
+    touch.moved = true; touch.last = e.clientY;
+    const now = performance.now(), dt = Math.max(now - lastMoveT, 1); lastMoveT = now;
+    vel = vel * 0.6 + (d / dt) * 0.4;               // vitesse lissée (px de page par ms), pour l'inertie
+    pendDy += d;
+    if (!scrollRaf) scrollRaf = requestAnimationFrame(flushScroll);
+  }
+});
+canvas.addEventListener('pointerup', e => {
+  pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+  if (!touch) return;
+  if (!touch.moved) { if (Date.now() - touch.t <= 500) buzz('click'); send({ t: 'click', x: touch.x, y: touch.y, button: Date.now() - touch.t > 500 ? 'right' : 'left' }); armKeyboard(); }
+  else if (current && current.kind === 'browser') { flushScroll(); if (performance.now() - lastMoveT < 80 && Math.abs(vel) > 0.1) fling(touch.x, touch.y); }
+  touch = null;
+});
+canvas.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; touch = null; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- Mode Trackpad ----
+let mode = 'touch', dragging = false;
+function toggleMode() {
+  mode = mode === 'touch' ? 'pad' : 'touch';
+  $('view').classList.toggle('pad', mode === 'pad');
+  $('modeBtn').classList.toggle('on', mode === 'pad');   // libellé fixe, surligné quand le Trackpad est actif
+  $('fsPad').classList.toggle('on', mode === 'pad'); drawCursor(); layoutStage();
+  if (mode === 'touch' && dragging) toggleDrag();
+}
+function toggleDrag() {
+  dragging = !dragging;
+  send({ t: dragging ? 'cdown' : 'cup', button: 'left' });
+  $('drag').classList.toggle('on', dragging);
+}
+
+// 1 doigt : déplace le curseur (accélération selon la vitesse) · tap : clic · 2 doigts : défilement · tap à 2 doigts : clic droit
+const padArea = $('padArea'), fingers = new Map();
+let g = null, pend = { dx: 0, dy: 0 }, raf = 0;
+function flushMove() { raf = 0; if (pend.dx || pend.dy) { send({ t: 'rmove', dx: pend.dx, dy: pend.dy }); pend = { dx: 0, dy: 0 }; } }
+padArea.addEventListener('pointerdown', e => {
+  padArea.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+  if (fingers.size === 1) g = { t: Date.now(), moved: 0, max: 1, acc: 0 }; else if (g) g.max = Math.max(g.max, fingers.size);
+});
+padArea.addEventListener('pointermove', e => {
+  const p = fingers.get(e.pointerId); if (!p || !g) return;
+  const now = performance.now(), dx = e.clientX - p.x, dy = e.clientY - p.y, dt = Math.max(now - p.t, 1);
+  p.x = e.clientX; p.y = e.clientY; p.t = now;
+  g.moved += Math.abs(dx) + Math.abs(dy);
+  if (fingers.size >= 2) {
+    g.acc += dy / fingers.size / 40;
+    const n = Math.trunc(g.acc);
+    if (n) { send({ t: 'cscroll', notches: n }); g.acc -= n; }
+  } else if (g.max === 1) {
+    const gain = 1.6 + Math.min(Math.hypot(dx, dy) / dt, 3) * 0.9;
+    pend.dx += dx * gain; pend.dy += dy * gain;
+    if (!raf) raf = requestAnimationFrame(flushMove);
+  }
+});
+function padEnd(e) {
+  fingers.delete(e.pointerId);
+  if (fingers.size === 0 && g) {
+    if (g.moved < 8 && Date.now() - g.t < 300) { buzz(g.max >= 2 ? 'heavy' : 'click'); send({ t: 'cclick', button: g.max >= 2 ? 'right' : 'left' }); armKeyboard(); }
+    g = null;
+  }
+}
+padArea.addEventListener('pointerup', padEnd);
+padArea.addEventListener('pointercancel', padEnd);
+padArea.addEventListener('contextmenu', e => e.preventDefault());
+
+// Bande de défilement à droite du pavé
+const strip = $('scrollStrip'); let sg = null;
+strip.addEventListener('pointerdown', e => { strip.setPointerCapture(e.pointerId); sg = { y: e.clientY, acc: 0 }; });
+strip.addEventListener('pointermove', e => {
+  if (!sg) return;
+  sg.acc += (e.clientY - sg.y) / 30; sg.y = e.clientY;
+  const n = Math.trunc(sg.acc);
+  if (n) { send({ t: 'cscroll', notches: n }); sg.acc -= n; }
+});
+strip.addEventListener('pointerup', () => sg = null);
+strip.addEventListener('pointercancel', () => sg = null);
+
+// ---- Démarrage ----
+(async function boot() {
+  if (DEVICE && !TOKEN) { showLock(); return; }
+  try {
+    const s = await api('/api/status');
+    categories = [...s.categories, 'Mobile'];
+    if (s.pin_required && !s.unlocked) showLock(true); else startHome();
+  } catch (e) {
+    if (DEVICE && e.status === 401) return;   // l'écran de connexion est déjà affiché
+    show('home'); $('pc').classList.add('off'); $('pc').textContent = 'Accès refusé';
+    $('msg').textContent = e.status === 401 ? 'Accès refusé : associe ce téléphone depuis la fenêtre Hover du PC.' : e.message;
+  }
+})();
+</script>
+</body>
+</html>

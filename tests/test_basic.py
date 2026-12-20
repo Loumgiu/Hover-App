@@ -1,0 +1,151 @@
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from app import auth, capture, inputs, winapi
+from app.main import app
+from app.winapi import Rect
+
+client = TestClient(app)
+TOKEN = app.state.token
+
+
+def test_map_point_centre_et_bords():
+    r = Rect(100, 50, 800, 600)
+    assert inputs.map_point(0.5, 0.5, r) == (500, 350)
+    assert inputs.map_point(0, 0, r) == (100, 50)
+    assert inputs.map_point(1, 1, r) == (899, 649)      # dernier pixel, pas hors fenêtre
+    assert inputs.map_point(-3, 9, r) == (100, 649)     # valeurs hors plage ramenées dans la fenêtre
+
+
+def test_vk_codes():
+    assert inputs.vk_code("enter") == 0x0D
+    assert inputs.vk_code("F5") == 0x74
+    assert inputs.vk_code("a") == 0x41
+    assert inputs.vk_code("inconnue") is None
+
+
+def test_check_token():
+    assert auth.check("abc", "abc")
+    assert not auth.check("abd", "abc")
+    assert not auth.check(None, "abc")
+    assert not auth.check("", "abc")
+
+
+def test_api_refuse_sans_jeton():
+    assert client.get("/api/windows").status_code == 401
+    assert client.get("/api/windows", headers={"x-token": "faux"}).status_code == 401
+    assert client.post("/api/windows/1/focus").status_code == 401
+
+
+def test_api_liste_avec_jeton():
+    r = client.get("/api/windows", headers={"x-token": TOKEN})
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+def test_focus_fenetre_inexistante():
+    r = client.post("/api/windows/999999999/focus", headers={"x-token": TOKEN})
+    assert r.status_code == 404
+
+
+def test_page_accueil_sans_jeton():
+    assert client.get("/").status_code == 200
+
+
+def test_capture_jpeg_et_reduction():
+    frame = capture.grab_raw(Rect(0, 0, 640, 480))
+    jpeg, size = capture.encode(frame, max_width=320)
+    assert jpeg[:2] == b"\xff\xd8"          # signature JPEG
+    assert size == (320, 240)
+
+
+def test_comparaison_exacte_des_images():
+    a = capture.Frame(b"\x00" * 400, 10, 10)
+    assert a.same_as(capture.Frame(b"\x00" * 400, 10, 10))
+    assert not a.same_as(capture.Frame(b"\x00" * 399 + b"\x01", 10, 10))   # 1 seul octet différent
+    assert not a.same_as(capture.Frame(b"\x00" * 400, 20, 5))               # même taille mémoire, autre forme
+    assert not a.same_as(None)
+
+
+def test_taille_de_sortie():
+    f = capture.Frame(b"", 1920, 1080)
+    assert capture.output_size(f, 1280) == (1280, 720)
+    assert capture.output_size(f, 3840) == (1920, 1080)      # jamais d'agrandissement
+
+
+def test_ws_refuse_sans_jeton():
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/ws/1?token=faux"):
+            pass
+
+
+def test_ws_recoit_geometrie_et_image():
+    wins = [w for w in winapi.list_windows() if winapi.get_rect(w["hwnd"])]
+    assert wins, "aucune fenêtre visible pour tester"
+    with client.websocket_connect(f"/ws/{wins[0]['hwnd']}?token={TOKEN}&max_width=400") as ws:
+        geo = ws.receive_json()
+        if geo["type"] == "input":   # un champ de saisie est actif sur le vrai bureau
+            geo = ws.receive_json()
+        assert geo["type"] == "geometry" and geo["width"] <= 400
+        assert ws.receive_bytes()[:2] == b"\xff\xd8"
+
+
+# ---- Mode Trackpad ----
+
+def test_clamp_point_borne_a_la_fenetre():
+    r = Rect(100, 50, 800, 600)
+    assert inputs.clamp_point(-500, -500, r) == (100, 50)
+    assert inputs.clamp_point(5000, 5000, r) == (899, 649)
+    assert inputs.clamp_point(300, 200, r) == (300, 200)
+
+
+def test_relative_target_deplacement_et_bornes():
+    r = Rect(0, 0, 1000, 500)
+    assert inputs.relative_target(500, 250, 30.4, -10.6, r) == (530, 239)
+    assert inputs.relative_target(990, 10, 100, -100, r) == (999, 0)   # ne sort pas de la fenêtre
+
+
+def test_normalize_cursor():
+    r = Rect(100, 100, 400, 200)
+    assert inputs.normalize_cursor(300, 200, r) == (0.5, 0.5)
+    assert inputs.normalize_cursor(99, 150, r) is None       # à gauche de la fenêtre
+    assert inputs.normalize_cursor(500, 150, r) is None      # bord droit exclu
+
+
+def test_apk_sans_jeton_et_sans_secret():
+    """Un nouveau téléphone doit pouvoir l'installer avant d'être associé : elle ne doit donc rien contenir de secret."""
+    import io
+    import zipfile
+    from app import main
+    r = client.get("/app.apk")
+    if not main.APK.exists():
+        assert r.status_code == 404
+        return
+    assert r.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert not any(TOKEN.encode() in z.read(n) for n in z.namelist())
+
+
+def test_styles_servis_et_revalides():
+    c = TestClient(app)
+    page = c.get("/").text
+    for f in ("skins.css", "skins.js"):
+        assert f"/static/{f}" in page
+        r = c.get(f"/static/{f}")
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"   # sinon le téléphone garderait un ancien style
+    for police in ("unbounded", "figtree", "chivo", "vt323", "anton", "archivo"):
+        assert f"fonts/{police}.woff2" in c.get("/static/skins.css").text
+        assert c.get(f"/static/fonts/{police}.woff2").status_code == 200
+
+
+def test_version_change_avec_l_interface(tmp_path, monkeypatch):
+    import os
+    from app import main
+    (tmp_path / "index.html").write_text("a"); (tmp_path / "skins.css").write_text("b")
+    monkeypatch.setattr(main, "STATIC", tmp_path)
+    avant = main.ui_version()
+    assert main.ui_version() == avant   # stable tant que rien ne change : pas de rechargement en boucle
+    t = (tmp_path / "skins.css").stat().st_mtime + 10
+    os.utime(tmp_path / "skins.css", (t, t))
+    assert main.ui_version() != avant

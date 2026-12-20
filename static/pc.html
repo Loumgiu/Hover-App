@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hover</title>
+<link rel="icon" href="/static/icon-192.png">
+<style>
+@font-face { font-family: Unbounded; src: url(/static/fonts/unbounded.woff2); font-weight: 200 900; }
+@font-face { font-family: Figtree; src: url(/static/fonts/figtree.woff2); font-weight: 300 900; }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; color: #fff; background: linear-gradient(#0b2c35, #17505c) fixed; font: 16px/23px Figtree, system-ui, sans-serif; }
+main { max-width: 520px; margin: 0 auto; padding: 26px 24px 32px; display: flex; flex-direction: column; gap: 22px; }
+h1 { margin: 0; font: 600 34px/44px Unbounded, sans-serif; letter-spacing: -.04em; } h1 i { display: inline-block; font-style: normal; color: #ff6a4d; transform: translateY(-9px); }
+h2 { margin: 0 0 10px; font: 600 17px/24px Unbounded, sans-serif; letter-spacing: -.02em; }
+p { margin: 0; } .mu { color: #a9c9cd; } small { font-size: 14px; line-height: 20px; }
+header { display: flex; justify-content: space-between; align-items: center; } #st { display: flex; gap: 8px; align-items: center; } #st::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #74d9b4; } #st.off::before { background: #ff6a4d; }
+button { font: 600 16px/22px Figtree, sans-serif; color: inherit; border: 0; border-radius: 14px; padding: 13px 20px; min-height: 44px; cursor: pointer; background: #1b4d59; } button:hover { filter: brightness(1.12); } :focus-visible { outline: 3px solid #ffb9a8; outline-offset: 2px; }
+.go { width: 100%; background: #ff6a4d; color: #35100a; font-size: 18px; padding: 17px; }
+#pair { background: #eef6f5; color: #0b2c35; border-radius: 26px; padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 15px; text-align: center; }
+#qr { width: 248px; } #qr svg { display: block; width: 100%; height: auto; border-radius: 10px; }
+.seg { display: flex; gap: 4px; padding: 4px; background: #d3e4e4; border-radius: 14px; } .seg button { background: none; padding: 8px 15px; border-radius: 10px; } .seg .on { background: #fff; }
+#code { font: 600 23px/30px Unbounded, sans-serif; letter-spacing: .02em; user-select: all; } #pair .mu { color: #42656d; } #pair > button { background: #d3e4e4; }
+#bar { width: 248px; height: 5px; border-radius: 3px; background: #d3e4e4; overflow: hidden; } #bar i { display: block; height: 100%; background: #ff6a4d; transition: width 1s linear; }
+#done { background: #74d9b4; color: #06281d; border-radius: 16px; padding: 14px 18px; font-weight: 600; }
+.dev { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #285863; } .dev div { flex: 1; min-width: 0; } .dev b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dev button { color: #ffb9a8; padding: 10px 15px; } .dev button.sure { background: #ff6a4d; color: #35100a; }
+.opt { display: flex; gap: 16px; align-items: center; justify-content: space-between; border-top: 1px solid #285863; padding-top: 18px; } .opt button { flex: none; }
+#err { color: #ffb9a8; }
+#far { border-top: 1px solid #285863; padding-top: 18px; display: flex; flex-direction: column; gap: 14px; } #far h2 { margin: 0; } #far a, #far button { align-self: flex-start; display: inline-block; text-decoration: none; font-weight: 600; color: #35100a; background: #ff6a4d; border-radius: 14px; padding: 11px 20px; }
+#far ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; } #far li { display: flex; gap: 16px; align-items: center; justify-content: space-between; } #far img { width: 112px; height: 112px; border-radius: 8px; flex: none; } #far summary { cursor: pointer; font-weight: 600; min-height: 32px; } #far details li { margin-top: 10px; }
+</style></head><body><main>
+<header><h1>h<i>o</i>ver</h1><span id="st" class="mu">Actif</span></header>
+<p id="err" role="alert" hidden></p>
+<p id="done" role="status" hidden></p>
+<button class="go" id="start">Associer un téléphone</button>
+<section id="pair" hidden>
+  <h2 style="margin:0">Scanne avec ton téléphone</h2>
+  <div class="seg" id="net"><button data-n="lan">Même Wi-Fi</button><button data-n="ts">Par Tailscale</button></div>
+  <div id="qr"></div><div id="bar"><i></i></div>
+  <p><small class="mu">Ou saisis ce code dans l'application, avec l'adresse <b id="adr"></b></small></p>
+  <p id="code"></p>
+  <button id="cancel">Annuler</button>
+</section>
+<section><h2>Téléphones associés</h2><div id="list"></div></section>
+<section id="far" hidden><h2>Hors de chez toi, en 4G ou 5G</h2><p id="farTxt" class="mu"></p>
+  <a id="farGet" href="https://tailscale.com/download/windows" target="_blank" rel="noreferrer" hidden>Installer Tailscale</a><button id="farOpen" hidden>Ouvrir Tailscale</button>
+  <details id="farPhone" hidden><summary>Préparer le téléphone</summary><ol><li><span>1. Scanne pour installer Tailscale, puis connecte-toi avec <b>le même compte</b> que sur ce PC.</span><img src="/pc/store.svg" alt="QR code : Tailscale sur le Play Store"></li><li><span>2. Associe ensuite le téléphone ici. S'il l'était déjà avant Tailscale, associe-le de nouveau : il apprendra l'adresse à utiliser partout.</span></li></ol></details></section>
+<section class="opt"><div><b>Ancien accès par lien</b><br><small class="mu" id="legTxt"></small></div><button id="leg"></button></section>
+</main><script>
+const $ = id => document.getElementById(id); let net = 'lan', qr = null, last = null, legacy = true, known = null, sure = null, armed = 0;
+async function call(path, method = 'GET', body) {
+  const r = await fetch('/pc/' + path, { method, headers: { 'x-hover-pc': '1', 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'Erreur ' + r.status); return r.json();
+}
+const fail = e => { $('err').hidden = !e; $('err').textContent = e ? e.message : ''; };
+const when = t => { if (!t) return 'Jamais connecté'; const d = new Date(t * 1000), j = d.toDateString() === new Date().toDateString(); return 'Vu ' + (j ? "aujourd'hui" : 'le ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
+function drawQr() {
+  if (!qr) return; if (!qr.qr.ts) net = 'lan'; $('net').hidden = !qr.qr.ts;
+  for (const b of $('net').children) { b.classList.toggle('on', b.dataset.n === net); b.setAttribute('aria-pressed', b.dataset.n === net); }
+  $('qr').innerHTML = qr.qr[net]; $('code').textContent = qr.code.match(/.{4}/g).join('-'); $('adr').textContent = last ? last[net] : '';   // SVG produit par le serveur de ce PC
+}
+function draw(s) {
+  last = s; legacy = s.legacy; $('st').textContent = s.pc; $('st').className = 'mu';
+  const ids = s.devices.map(d => d.id), fresh = known && s.devices.find(d => !known.includes(d.id)); known = ids;
+  if (fresh) { $('done').hidden = false; $('done').textContent = `« ${fresh.name} » est associé à ce PC.`; qr = null; setTimeout(() => { $('done').hidden = true; }, 12000); }
+  if (qr && !s.left) { qr = null; fail(new Error('Code expiré : affiches-en un nouveau.')); }
+  $('pair').hidden = !qr; $('start').hidden = !!qr; $('bar').firstChild.style.width = s.left / 6 + '%';
+  const key = JSON.stringify([s.devices, sure]); if ($('list').dataset.k !== key) {
+    $('list').dataset.k = key; $('list').textContent = '';
+    for (const d of s.devices) {
+      const row = document.createElement('div'); row.className = 'dev'; row.innerHTML = '<div><b></b><small class="mu"></small></div><button></button>';
+      row.querySelector('b').textContent = d.name; row.querySelector('small').textContent = (d.online ? 'Connecté' : when(d.seen)) + (d.bio ? ' · empreinte' : ' · PIN');
+      const b = row.querySelector('button'); b.textContent = sure === d.id ? 'Confirmer' : 'Retirer'; b.className = sure === d.id ? 'sure' : ''; b.setAttribute('aria-label', b.textContent + ' ' + d.name);
+      b.onclick = async () => { if (sure !== d.id) { sure = d.id; clearTimeout(armed); armed = setTimeout(() => { sure = null; draw(last); }, 4000); draw(last); return; } sure = null; try { await call('devices/' + encodeURIComponent(d.id), 'DELETE'); } catch (e) { fail(e); } tick(); };
+      $('list').append(row);
+    }
+    if (!s.devices.length) { const p = document.createElement('p'); p.className = 'mu'; p.textContent = 'Aucun pour l\'instant.'; $('list').append(p); }
+  }
+  $('far').hidden = false; $('farGet').hidden = s.net !== 'absent'; $('farOpen').hidden = s.net !== 'off'; $('farPhone').hidden = s.net !== 'on';
+  $('farTxt').textContent = { absent: "Pour l'instant, Hover marche seulement sur le même Wi-Fi que ce PC. Tailscale, gratuit pour un usage personnel, relie ton téléphone à ce PC où que tu sois.", off: "Tailscale est installé, mais ce PC n'y est pas connecté. Ouvre-le et connecte-toi, ou crée un compte. Son icône est près de l'horloge.", on: 'Ce PC est prêt. Le téléphone a aussi besoin de Tailscale.' }[s.net] || '';
+  $('leg').textContent = legacy ? 'Désactiver' : 'Réactiver';
+  $('legTxt').textContent = legacy ? 'Actif : le lien avec jeton marche encore. Désactive-le quand ton téléphone est associé.' : 'Désactivé : seuls les téléphones associés peuvent entrer.';
+}
+async function tick() { try { draw(await call('state')); } catch (e) { $('st').textContent = 'Hover ne répond pas'; $('st').className = 'mu off'; } }
+$('start').onclick = async () => { fail(); $('done').hidden = true; try { qr = await call('pair', 'POST'); await tick(); drawQr(); } catch (e) { fail(e); } };
+$('cancel').onclick = async () => { qr = null; try { await call('cancel', 'POST'); } catch (e) {} tick(); };
+$('farOpen').onclick = async () => { try { await call('tailscale', 'POST'); fail(); } catch (e) { fail(e); } };
+$('net').onclick = e => { const b = e.target.closest('button'); if (b) { net = b.dataset.n; drawQr(); } };
+$('leg').onclick = async () => { try { await call('legacy', 'POST', { on: !legacy }); fail(); } catch (e) { fail(e); } tick(); };
+tick(); setInterval(tick, 1500);
+</script></body></html>
