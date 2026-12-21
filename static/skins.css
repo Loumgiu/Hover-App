@@ -199,3 +199,4 @@
 [data-skin="affiche"] #btnPcs svg { display: none; } [data-skin="affiche"] #btnPcs span { display: inline; } [data-skin="affiche"] #head #btnPcs { margin-right: 18px; }
 [data-skin="machine"] body:not(.appsTab) #btnPcs { margin-right: 14px; }
 [data-skin="affiche"] #pc { max-width: 31vw; }
+[data-sk] #wakeBar { margin: 0 20px 12px; }

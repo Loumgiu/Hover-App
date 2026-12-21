@@ -160,3 +160,17 @@ def test_restauration_normale_vide_le_fichier(tmp_path, monkeypatch, racine_tk):
         assert g.GetWindowRect(hwnd) == avant and not (tmp_path / ".windows.json").exists()
     finally:
         root.destroy()
+
+
+def test_petits_mouvements_ne_se_perdent_pas(monkeypatch):
+    """Dix déplacements de 0,4 px doivent faire avancer le pointeur de 4 px, pas de 0."""
+    from app import inputs
+    from app.winapi import Rect
+    pos = {"p": (500, 500)}
+    monkeypatch.setattr(inputs, "cursor_pos", lambda: pos["p"])
+    monkeypatch.setattr(inputs, "move_to", lambda x, y: pos.update(p=(x, y)))
+    inputs._carry.update(x=0.0, y=0.0, at=None)
+    rect = Rect(0, 0, 1920, 1080)
+    for _ in range(10):
+        inputs.move_relative(0.4, -0.4, rect)
+    assert pos["p"] == (504, 496)

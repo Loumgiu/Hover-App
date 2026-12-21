@@ -22,3 +22,4 @@ installer/work/
 installer/dist/
 public/
 .update.json
+.wake.json

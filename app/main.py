@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocket
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import audio, auth, browser, browser_routes, capture, catalog, categories, devices, diagnostic, display, icons, inputs, pc_routes, pin, rtc, tailnet, telemetry, thumbs, uia, video, winapi, pclevels, perf, updater
+from . import audio, auth, browser, browser_routes, capture, catalog, categories, devices, diagnostic, display, icons, inputs, pc_routes, pin, rtc, tailnet, telemetry, thumbs, uia, video, winapi, pclevels, perf, updater, wake, unlock
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
@@ -356,6 +356,78 @@ async def api_update_auto(request: Request):
     body = await request.json()
     await asyncio.to_thread(updater.save_state, auto=bool(body.get("on")))
     return {"auto": bool(body.get("on"))}
+
+
+async def _unlock_call(request: Request, method: str, path: str, body=None, raw=False):
+    """Passe la demande à l'aide de déverrouillage, avec les mêmes droits que le reste de Hover (téléphone associé, PIN)."""
+    _require_token(request)
+    try:
+        return await asyncio.to_thread(unlock.call, method, path, body, raw)
+    except unlock.Unavailable as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except unlock.Refused as e:
+        raise HTTPException(status_code=e.status if e.status in (404, 409) else 502, detail=str(e))
+
+
+@app.get("/api/unlock")
+async def api_unlock_state(request: Request):
+    """Le PC est-il verrouillé, et le déverrouillage à distance est-il activé ?"""
+    _require_token(request)
+    return await asyncio.to_thread(unlock.state)
+
+
+@app.get("/api/unlock/frame")
+async def api_unlock_frame(request: Request):
+    data = await _unlock_call(request, "GET", "/frame?w=960", raw=True)
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/unlock/{action}")
+async def api_unlock_action(action: str, request: Request):
+    """action : type (texte), press (touche), click (x, y), remember (code à mémoriser), forget, now (utilise le code mémorisé)."""
+    if action not in ("type", "press", "click", "remember", "forget", "now"):
+        raise HTTPException(status_code=404, detail="Inconnu")
+    body = await request.json() if action in ("type", "press", "click", "remember") else None
+    path, payload = {"remember": ("/secret", body), "now": ("/unlock", {}), "forget": ("/forget", {})}.get(action, (f"/{action}", body))
+    await _unlock_call(request, "POST", path, payload)
+    return {"ok": True}
+
+
+@app.get("/api/wake")
+async def api_wake(request: Request):
+    """Code de réveil de ce PC et liste des PC que celui-ci peut réveiller."""
+    _require_token(request)
+    code = await asyncio.to_thread(wake.make_code)
+    return {"code": code, "targets": [{"name": t["name"]} for t in await asyncio.to_thread(wake.load)]}
+
+
+@app.post("/api/wake/add")
+async def api_wake_add(request: Request):
+    """Enregistre un PC à réveiller (corps : {"code": "hover-reveil:…"})."""
+    _require_token(request)
+    try:
+        target = await asyncio.to_thread(wake.add, str((await request.json()).get("code", "")))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"name": target["name"]}
+
+
+@app.post("/api/wake/remove")
+async def api_wake_remove(request: Request):
+    _require_token(request)
+    await asyncio.to_thread(wake.remove, str((await request.json()).get("name", "")))
+    return {"ok": True}
+
+
+@app.post("/api/wake/send")
+async def api_wake_send(request: Request):
+    """Envoie le signal de réveil à un PC enregistré (corps : {"name": "…"})."""
+    _require_token(request)
+    try:
+        sent = await asyncio.to_thread(wake.wake, str((await request.json()).get("name", "")))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="PC inconnu")
+    return {"sent": sent}
 
 
 @app.get("/api/levels")

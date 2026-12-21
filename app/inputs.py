@@ -126,10 +126,21 @@ def cursor_in(rect: Rect) -> tuple[int, int]:
     return cx, cy
 
 
+_carry = {"x": 0.0, "y": 0.0, "at": None}   # fractions de pixel pas encore appliquées
+
+
 def move_relative(dx: float, dy: float, rect: Rect) -> tuple[int, int]:
+    """Déplace le pointeur. Les fractions de pixel sont reportées au geste suivant : arrondir à chaque petit mouvement
+    l'aurait laissé en retard sur celui du téléphone (un doigt lent ne le faisait jamais avancer)."""
     x, y = cursor_in(rect)
-    nx, ny = relative_target(x, y, dx, dy, rect)
-    move_to(nx, ny)
+    if _carry["at"] != (x, y):   # quelqu'un d'autre a bougé la souris, ou clic : on repart de zéro
+        _carry.update(x=0.0, y=0.0)
+    tx, ty = dx + _carry["x"], dy + _carry["y"]
+    nx, ny = relative_target(x, y, tx, ty, rect)
+    _carry.update(x=tx - (nx - x) if nx not in (rect.left, rect.left + rect.width - 1) else 0.0,
+                  y=ty - (ny - y) if ny not in (rect.top, rect.top + rect.height - 1) else 0.0, at=(nx, ny))
+    if (nx, ny) != (x, y):
+        move_to(nx, ny)
     return nx, ny
 
 

@@ -132,8 +132,9 @@
   #hq { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; pointer-events: none; }   /* image fixe agrandie en haute qualité, à la résolution de l'écran */
   #wrap { position: relative; margin: auto; flex: none; }   /* centrée quand elle tient, défilable quand elle est zoomée */
   canvas { display: block; width: 100%; height: auto; touch-action: none; background: #000; }
-  #cursor { position: absolute; width: 18px; height: 24px; pointer-events: none; display: none; transform: translate(-2px, -2px);
-            background: #fff; clip-path: polygon(0 0, 0 85%, 28% 66%, 48% 100%, 66% 92%, 47% 60%, 85% 60%); filter: drop-shadow(0 0 2px #000); }
+  #cursor { position: absolute; width: 16px; height: 24px; pointer-events: none; display: none; transform: translate(-2px, -2px);
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 24'%3E%3Cpath d='M2 2v17.4l4.5-4 3.1 6.9 3-1.4-3.1-6.7H15z' fill='white' stroke='black' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat 0 0 / contain;
+            filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); }
   #cursor.sh { width: 24px; height: 24px; clip-path: none; filter: none; background: var(--img) center / contain no-repeat;
                transform: translate(calc(var(--hx) * -1px), calc(var(--hy) * -1px)) rotate(var(--rot, 0deg)); transform-origin: calc(var(--hx) * 1px) calc(var(--hy) * 1px); }
   #cursor.sh.spin { animation: spinCursor .9s linear infinite; }
@@ -145,7 +146,7 @@
                            box-shadow: inset 0 2px 10px rgba(0, 0, 0, .18), 0 1px 0 rgba(255, 255, 255, .05); }
   #padArea { background-image: radial-gradient(circle at var(--tx, 50%) var(--ty, 50%), color-mix(in srgb, var(--accent) 0%, transparent) 0, transparent 0), radial-gradient(var(--pad-hint) 1px, transparent 1.3px); background-size: auto, 22px 22px; background-position: 0 0, center; transition: background-color .2s; }
   #padArea.touching { background-image: radial-gradient(circle 110px at var(--tx) var(--ty), color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%), radial-gradient(var(--pad-hint) 1px, transparent 1.3px); }
-  #padArea::after { content: 'Glisse pour bouger  ·  Tape pour cliquer\A Deux doigts pour défiler  ·  Appui long : clic droit'; white-space: pre; text-align: center; font-size: 12.5px; line-height: 1.9; letter-spacing: .1px; position: absolute; inset: auto 0 18px; color: var(--muted); opacity: .8; pointer-events: none; transition: opacity .6s; }
+  #padArea::after { content: 'Glisse pour bouger  ·  Tape pour cliquer  ·  Deux doigts pour défiler\A Appui long : clic droit  ·  Appui long puis glisse : sélectionner'; white-space: pre; text-align: center; font-size: 12.5px; line-height: 1.9; letter-spacing: .1px; position: absolute; inset: auto 0 18px; color: var(--muted); opacity: .8; pointer-events: none; transition: opacity .6s; }
   #pad.used #padArea::after { opacity: 0; }
   /* rail de défilement */
   #scrollStrip { border-radius: 25px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%237d8aa5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 8l6-6 6 6'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%237d8aa5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center 18px, center calc(100% - 18px); }
@@ -186,7 +187,7 @@
     #view.pad #stage { grid-column: 1; grid-row: 3; min-height: 0; } #view.pad #keys { grid-column: 1; grid-row: 4; }
     #view.pad #pad { grid-column: 2; grid-row: 1 / 5; height: auto; min-height: 0; padding: 10px 12px 10px 2px; grid-template-columns: 1fr 44px; grid-template-rows: 1fr 52px; gap: 8px; }
     #padBtns button { font-size: 13px; } #padBtns .lg { display: none; }
-    #padArea::after { content: 'Glisse · Tape · 2 doigts\A Appui long : clic droit'; font-size: 11px; inset: auto 6px 12px; line-height: 1.8; }
+    #padArea::after { content: 'Glisse · Tape · 2 doigts\A Appui long : clic droit\A + glisse : sélectionner'; font-size: 11px; inset: auto 6px 12px; line-height: 1.8; }
     #scrollStrip { border-radius: 22px; }
     #fsMenu button { padding: 8px 4px; min-height: 44px; }
   }
@@ -244,6 +245,19 @@
   .winX.ask { padding: 0 12px; font-size: 13px; }
   .tile { position: relative; } .tile .winX { position: absolute; top: 2px; right: 2px; }
   .mixRow .lvl b { display: flex; align-items: center; gap: 8px; } .mixRow .lvl b .avatar { flex: none; width: 24px; height: 24px; border-radius: 6px; font-size: 13px; display: grid; place-items: center; color: #fff; }
+  #lockSheet { position: fixed; inset: 0; z-index: 70; background: var(--bg); display: flex; flex-direction: column; gap: 10px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); overflow-y: auto; }
+  #lockSheet[hidden] { display: none; }
+  .lkTop { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .lkTop b { font-size: 20px; } .lkTop span { font-size: 12px; color: var(--muted); text-align: right; }
+  #lkScreen { background: #000; border-radius: 16px; overflow: hidden; flex: 0 1 auto; min-height: 120px; display: grid; place-items: center; border: 1px solid var(--line); }
+  #lkImg { width: 100%; max-height: 46dvh; object-fit: contain; display: block; touch-action: manipulation; }
+  .lkForm { display: grid; gap: 10px; } .lkRow { display: flex; gap: 8px; } .lkRow > * { flex: 1; min-width: 0; } .lkRow button { flex: none; min-width: 84px; padding: 12px 14px; }
+  .lkRow:nth-of-type(2) button { flex: 1; }
+  #lkPwd { padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--field); color: inherit; font-size: 16px; }
+  .lkBig { padding: 16px; font-size: 17px; font-weight: 700; border-radius: 16px; background: var(--accent); border-color: var(--accent); color: #fff; }
+  .lkRemember { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); }
+  #wakeBar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; } #wakeBar[hidden] { display: none; }
+  #wakeBar button { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; justify-content: center; padding: 12px 14px; border-radius: 16px; font-weight: 600; }
+  #wakeBar button.sent { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
   #sizeSheet { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(16,24,40,.45); align-items: flex-end; }
   #sizeSheet.open { display: flex; }
   #sizeBox { width: 100%; max-height: 92dvh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 16px 14px max(16px, env(safe-area-inset-bottom)); }
@@ -264,7 +278,7 @@
   .wm i { font-style: normal; }
   #fab svg { display: block; margin: auto; } #fab .x { display: none; }
 </style>
-<link rel="stylesheet" href="/static/skins.css?v=1.14.2">
+<link rel="stylesheet" href="/static/skins.css?v=1.15.1">
 </head>
 <body>
 
@@ -291,6 +305,7 @@
     <button class="icon" id="btnSet" onclick="goTab('settings')" aria-label="Réglages"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span>Réglages</span></button>
   </div>
   <button id="deskBtn" onclick="openDesktop()"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg><span><b>Bureau du PC</b><small>Tout l'écran, comme devant l'ordinateur</small></span></button>
+  <div id="wakeBar" hidden></div>
   <div id="levels">
     <button id="levelsHead" onclick="toggleLevels()" aria-expanded="false" aria-controls="levelsBody"><span>Son et luminosité</span><em id="levelsSum"></em><i></i></button>
     <div id="levelsBody">
@@ -372,6 +387,13 @@
     <button style="width:100%" onclick="window.HoverApp && HoverApp.changeAddress()">Changer l'adresse de ce PC</button>
     <div class="row"><span style="font-size:12px">« Déconnexion » ramène à la liste de tes PC. Pour en ajouter un, ouvre Hover sur ce PC et scanne le QR code. L'interface se met à jour toute seule depuis le PC : pas besoin de réinstaller l'application.</span></div>
   </div>
+  <div class="card" id="wakeCard"><h3>Réveiller un autre PC en veille</h3>
+    <div class="row"><span style="font-size:12px">Un PC endormi n'est plus joignable. Ce PC, s'il reste allumé à la maison, peut lui envoyer le signal de réveil : sur le téléphone, ouvre celui-ci, puis appuie sur « Réveiller ».</span></div>
+    <div class="row"><span>Code de réveil de ce PC</span><button class="seg-one" id="wakeCopy" onclick="copyWakeCode()">Copier</button></div>
+    <textarea id="wakeCode" rows="2" placeholder="Colle ici le code de réveil de l'autre PC" style="width:100%;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:inherit;padding:10px;font:13px system-ui"></textarea>
+    <button style="width:100%;margin-top:8px" onclick="addWake()">Ajouter ce PC</button>
+    <div id="wakeList"></div>
+  </div>
   <div class="card" id="updCard"><h3>Mise à jour de Hover sur le PC</h3>
     <div class="row"><span>Version installée</span><span id="updCur">…</span></div>
     <div class="row" id="updMsg" style="font-size:13px"></div>
@@ -393,6 +415,16 @@
   </div>
 </div>
 
+<div id="lockSheet" hidden>
+  <div class="lkTop"><b>PC verrouillé</b><span id="lkMsg"></span></div>
+  <div id="lkScreen"><img id="lkImg" alt="Écran de connexion du PC"></div>
+  <div class="lkForm">
+    <button id="lkNow" class="lkBig" hidden onclick="lockNow()">Déverrouiller avec le code mémorisé</button>
+    <div class="lkRow"><input id="lkPwd" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Mot de passe ou code PIN" enterkeyhint="go"><button onclick="lockSend()">OK</button></div>
+    <label class="lkRemember"><input type="checkbox" id="lkMem"> Mémoriser ce code sur ce PC (chiffré, seul Windows peut le lire)</label>
+    <div class="lkRow"><button onclick="lockPress('shift')">Réveiller l'écran</button><button id="lkForget" hidden onclick="lockForget()">Oublier le code</button></div>
+  </div>
+</div>
 <div id="banner" role="status"></div>
 <div id="hud"></div>
 <div id="toast"></div>
@@ -493,7 +525,7 @@
   </div>
 </div>
 
-<script src="/static/skins.js?v=1.14.2"></script>
+<script src="/static/skins.js?v=1.15.1"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // nécessaire à l'installation comme application
 // Navigateur mobile intégré (Edge en arrière-plan) : désactivé pour le moment. Mettre true pour le réactiver (le code serveur est conservé).
@@ -609,6 +641,77 @@ function drawHud() {
     `total ${v(s.total, ' ms')}  gigue ${v(s.jitter, ' ms')}  ping ${v(s.rtt, ' ms')}\n` +
     `${hqScale > 1.05 ? `image ×${hqScale.toFixed(1)} agrandie${hqOn ? ' (renforcée)' : ''}\n` : ''}${soundLag()}${s.capture} · ${s.encoder}${s.udp && s.udp.on ? ' · UDP' + (s.udp.dropped ? ' (' + s.udp.dropped + ' jetées)' : '') : ''}${s.regul ? ` · qualité ${s.regul.profile} ${s.regul.level}/${s.regul.levels - 1}` : ''}\n${ROUTE[s.route && s.route.kind] || '?'}${s.route && s.route.encrypted ? ' (chiffré)' : ''}`;
 }
+// ---- PC verrouillé : écran de connexion dans Hover, code tapé ici (ou mémorisé sur le PC) ----
+let lockOn = false, lockInfo = { available: false }, lockFrame = 0, lockSkip = 0;
+const LOCK_API = (p, body) => api('/api/unlock/' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+async function checkLock() {
+  if (document.hidden || Date.now() < lockSkip) return;
+  try { lockInfo = await api('/api/unlock'); } catch (e) { return; }
+  if (!lockInfo.available) { lockSkip = Date.now() + 60000; setLock(false); return; }   // pas activé sur ce PC : on ne redemande pas toutes les 3 s
+  setLock(lockInfo.locked);
+}
+function setLock(on) {
+  const sheet = $('lockSheet');
+  if (on === lockOn) { if (on) lockUi(); return; }
+  lockOn = on; sheet.hidden = !on; clearTimeout(lockFrame);
+  if (on) { buzz('heavy'); lockUi(); lockPress('shift', true); pullLockFrame(); } else { $('lkPwd').value = ''; $('lkImg').removeAttribute('src'); }
+}
+function lockUi() {
+  $('lkNow').hidden = !lockInfo.has_secret; $('lkForget').hidden = !lockInfo.has_secret;
+  $('lkMsg').textContent = lockInfo.outdated ? "Relance « activer le déverrouillage à distance » sur ce PC pour mettre l'aide à jour" : lockInfo.has_secret ? 'Un code est mémorisé sur ce PC' : 'Tape ton code Windows';
+}
+async function pullLockFrame() {
+  if (!lockOn) return;
+  try {
+    const r = await fetch('/api/unlock/frame?t=' + Date.now(), { headers: { 'x-token': TOKEN, 'x-session': SESSION } });
+    if (r.ok) { const old = $('lkImg').src; $('lkImg').src = URL.createObjectURL(await r.blob()); if (old.startsWith('blob:')) URL.revokeObjectURL(old); }
+  } catch (e) {}
+  lockFrame = setTimeout(pullLockFrame, 600);
+}
+$('lkImg').addEventListener('click', e => { const r = e.target.getBoundingClientRect(); LOCK_API('click', { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }).catch(() => {}); });
+async function lockPress(key, quiet) { try { await LOCK_API('press', { key }); } catch (e) { if (!quiet) toast(e.message); } }
+async function lockSend() {
+  const v = $('lkPwd').value; if (!v) return;
+  try {
+    if ($('lkMem').checked) { await LOCK_API('remember', { text: v }); await LOCK_API('now'); }
+    else { await LOCK_API('press', { key: 'shift' }); await new Promise(r => setTimeout(r, 900)); await LOCK_API('type', { text: v }); await LOCK_API('press', { key: 'enter' }); }
+    $('lkPwd').value = ''; $('lkMem').checked = false; toast('Code envoyé…', 2500); setTimeout(checkLock, 1500); setTimeout(checkLock, 4000);
+  } catch (e) { toast(e.message, 4500); }
+}
+async function lockNow() { try { await LOCK_API('now'); toast('Déverrouillage…', 2500); setTimeout(checkLock, 1500); setTimeout(checkLock, 4000); } catch (e) { toast(e.message, 4500); } }
+async function lockForget() { try { await LOCK_API('forget'); toast('Code oublié sur ce PC'); lockInfo.has_secret = false; lockUi(); } catch (e) { toast(e.message); } }
+$('lkPwd').addEventListener('keydown', e => { if (e.key === 'Enter') lockSend(); });
+setInterval(checkLock, 3000); setTimeout(checkLock, 1200);
+let wakeInfo = { code: '', targets: [] };
+async function loadWake() {
+  try { wakeInfo = await api('/api/wake'); } catch (e) { return; }
+  const bar = $('wakeBar'); bar.hidden = !wakeInfo.targets.length; bar.textContent = '';
+  const list = $('wakeList'); if (list) list.textContent = '';
+  for (const t of wakeInfo.targets) {
+    const b = document.createElement('button'); b.textContent = `⏻  Réveiller « ${t.name} »`; b.onclick = () => sendWake(t.name, b); bar.append(b);
+    if (list) {
+      const row = document.createElement('div'); row.className = 'row'; const n = document.createElement('span'); n.textContent = t.name;
+      const x = document.createElement('button'); x.className = 'seg-one'; x.textContent = 'Retirer'; x.onclick = async () => { await api('/api/wake/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: t.name }) }); loadWake(); };
+      row.append(n, x); list.append(row);
+    }
+  }
+}
+async function sendWake(name, b) {
+  try {
+    const r = await api('/api/wake/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+    b.classList.add('sent'); b.textContent = r.sent ? `Signal envoyé à « ${name} »` : `Signal déjà envoyé à « ${name} »`; buzz('click');
+    toast('Le PC se réveille (10 à 30 s). Reviens ensuite à la liste de tes PC pour t\'y connecter.', 6000);
+    setTimeout(loadWake, 20000);
+  } catch (e) { toast(e.message, 4000); }
+}
+async function copyWakeCode() {
+  try { await navigator.clipboard.writeText(wakeInfo.code); toast('Code copié : colle-le dans les réglages de l\'autre PC'); }
+  catch (e) { $('wakeCode').value = wakeInfo.code; $('wakeCode').select(); toast('Copie ce code à la main, puis colle-le sur l\'autre PC'); }
+}
+async function addWake() {
+  try { const r = await api('/api/wake/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: $('wakeCode').value }) }); $('wakeCode').value = ''; toast(`« ${r.name} » ajouté : tu pourras le réveiller depuis la page d'accueil`, 4500); loadWake(); }
+  catch (e) { toast(e.message, 4500); }
+}
 let upd = null;
 async function loadUpdate(force) {
   try { upd = await api('/api/update' + (force ? '?force=true' : '')); } catch (e) { return; }
@@ -700,7 +803,7 @@ function goTab(t) {
   if (t === 'settings') {
     stopTimer(); show('settings');
     $('setHost').textContent = PC_HOST; $('setNet').textContent = IS_TAILNET ? 'Tailscale (chiffré)' : 'Réseau local (HTTP)';
-    setTheme(document.documentElement.dataset.theme || 'light'); loadUpdate(false); return;
+    setTheme(document.documentElement.dataset.theme || 'light'); loadUpdate(false); loadWake(); return;
   }
   if (!lastWin) { $('msg').style.color = ''; $('msg').textContent = "Ouvre d'abord une fenêtre ou un onglet."; return; }
   const w = lastWin;
@@ -883,7 +986,7 @@ function appName(w) { if (w.kind === 'browser') return w.mobile ? 'Navigateur mo
 async function startHome() {
   show('home'); if (homeTab === 'run') Skin.wait(); if (BROWSER_ON) loadShortcuts();
   $('search').value = ''; filter = 'Tout'; loadApps();
-  loadLevels();
+  loadLevels(); loadWake();
   await refresh(true);
   stopTimer(); timer = setInterval(() => { refresh(false); if ($('home').classList.contains('on') && !document.hidden) loadLevels(); }, 5000);
 }
@@ -1869,29 +1972,37 @@ let sens = Math.min(2.2, Math.max(.5, parseFloat(localStorage.getItem('rd_sens')
 function setSens(v) { sens = v / 100; localStorage.setItem('rd_sens', sens); $('sens').value = v; $('sensVal').textContent = v + ' %'; }
 setSens(Math.round(sens * 100));
 function flushMove() { raf = 0; if (pend.dx || pend.dy) { send({ t: 'rmove', dx: pend.dx, dy: pend.dy }); pend = { dx: 0, dy: 0 }; } }
+// Gestes : glisser = déplacer · taper = clic · deux doigts = défiler · appui long puis lever = clic droit · appui long puis glisser = sélectionner
+// Le pavé « sent » le mouvement : un tic léger tous les quelques pixels (plus serré quand on appuie pour sélectionner)
+const TEXTURE = { free: 11, select: 8 };
+function grain(me, dist) {
+  me.tex = (me.tex || 0) + dist; const step = me.held || me.armed ? TEXTURE.select : TEXTURE.free;
+  if (me.tex >= step && performance.now() - (me.lastTick || 0) > 26) { me.tex %= step; me.lastTick = performance.now(); buzz(me.held ? 'click' : 'tick'); }
+}
 padArea.addEventListener('pointerdown', e => {
   padArea.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
   if (fingers.size === 1) {
-    const me = g = { t: Date.now(), moved: 0, max: 1, acc: 0, again: Date.now() - lastTap < 300, held: false, done: false };
-    me.timer = setTimeout(() => {   // doigt posé sans bouger : clic droit
-      if (g === me && me.max === 1 && me.moved < 14 && !dragging) { me.done = true; buzz('heavy'); send({ t: 'cclick', button: 'right' }); }
-    }, 550);
+    const me = g = { t: Date.now(), moved: 0, armMoved: 0, max: 1, acc: 0, again: Date.now() - lastTap < 300, held: false, done: false, armed: false };
+    me.timer = setTimeout(() => {   // doigt posé sans bouger : prêt pour le clic droit (au lever) ou la sélection (en glissant)
+      if (g === me && me.max === 1 && me.moved < 14 && !dragging) { me.armed = true; buzz('heavy'); }
+    }, 420);
   } else if (g) g.max = Math.max(g.max, fingers.size);
 });
 padArea.addEventListener('pointermove', e => {
   const p = fingers.get(e.pointerId); if (!p || !g) return;
-  const now = performance.now(), dx = e.clientX - p.x, dy = e.clientY - p.y, dt = Math.max(now - p.t, 1);
+  const now = performance.now(), dx = e.clientX - p.x, dy = e.clientY - p.y, dt = Math.max(now - p.t, 1), d = Math.hypot(dx, dy);
   p.x = e.clientX; p.y = e.clientY; p.t = now;
-  g.moved += Math.abs(dx) + Math.abs(dy);
+  g.moved += Math.abs(dx) + Math.abs(dy); if (g.armed) g.armMoved += d;
   if (fingers.size >= 2) {
     g.acc += dy / fingers.size / 24;
     const n = Math.trunc(g.acc);
-    if (n) { send({ t: 'cscroll', notches: n }); g.acc -= n; }
+    if (n) { send({ t: 'cscroll', notches: n }); g.acc -= n; buzz('tick'); }
   } else if (g.max === 1 && !g.done) {
-    if (g.again && !g.held && !dragging && g.moved > 6) { g.held = true; buzz('click'); send({ t: 'cdown', button: 'left' }); }
-    const gain = sens * (1 + Math.min(Math.hypot(dx, dy) / dt, 3));
-    pend.dx += dx * gain; pend.dy += dy * gain; movePointer(dx * gain, dy * gain);
+    if (g.armed && !g.held && g.armMoved > 6) { g.held = true; buzz('click'); send({ t: 'cdown', button: 'left' }); }   // appui long puis glisser : sélection
+    else if (g.again && !g.held && !dragging && g.moved > 6) { g.held = true; buzz('click'); send({ t: 'cdown', button: 'left' }); }
+    const gain = sens * (1 + Math.min(d / dt, 3));
+    pend.dx += dx * gain; pend.dy += dy * gain; movePointer(dx * gain, dy * gain); grain(g, d);
     if (!raf) raf = requestAnimationFrame(flushMove);
   }
 });
@@ -1899,7 +2010,8 @@ function padEnd(e) {
   fingers.delete(e.pointerId);
   if (fingers.size === 0 && g) {
     clearTimeout(g.timer);
-    if (g.held) { if (raf) { cancelAnimationFrame(raf); flushMove(); } send({ t: 'cup', button: 'left' }); }
+    if (g.held) { if (raf) { cancelAnimationFrame(raf); flushMove(); } send({ t: 'cup', button: 'left' }); buzz('tick'); }
+    else if (g.armed && !g.done && g.armMoved <= 6 && g.max === 1) { buzz('heavy'); send({ t: 'cclick', button: 'right' }); }   // appui long sans glisser : clic droit
     else if (!g.done && g.moved < 14 && Date.now() - g.t < 300) {
       buzz(g.max >= 2 ? 'heavy' : 'click'); send({ t: 'cclick', button: g.max >= 2 ? 'right' : 'left' }); armKeyboard();
       lastTap = g.max >= 2 ? 0 : Date.now();
@@ -1918,7 +2030,7 @@ strip.addEventListener('pointermove', e => {
   if (!sg) return;
   sg.acc += (e.clientY - sg.y) / 30; sg.y = e.clientY;
   const n = Math.trunc(sg.acc);
-  if (n) { send({ t: 'cscroll', notches: n }); sg.acc -= n; }
+  if (n) { send({ t: 'cscroll', notches: n }); sg.acc -= n; buzz('tick'); }
 });
 strip.addEventListener('pointerup', () => sg = null);
 strip.addEventListener('pointercancel', () => sg = null);
