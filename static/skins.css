@@ -85,6 +85,13 @@
 [data-skin="levitation"] .dock { position: fixed; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 5; }
 [data-skin="levitation"] .stack { -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 56px), transparent); }
 [data-skin="levitation"] .dock .find { width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: #eef6f5; color: #0b2c35; display: grid; place-items: center; box-shadow: 0 14px 12px -7px rgba(0, 0, 0, .6); }
+/* la croix est couchée dans le même plan que la fenêtre */
+[data-skin="levitation"] .floor > .winX { position: absolute; z-index: 3; width: 28px; height: 28px; min-width: 28px; border-radius: 50%; padding: 0; font-size: 30px; transform: matrix(.866, .5, -.866, .5, 0, 0); border: 0; color: #35100a; background: #ff6a4d; box-shadow: 2px 2px 0 #c9492f, 4px 4px 0 #c9492f, 9px 9px 8px rgba(0, 0, 0, .35); }   /* un palet rond au rouge orangé de Hover, avec la même épaisseur que les plaques */
+/* deux barres le long des bords de la plaque : une fois couchées, elles dessinent une croix (le caractère « × » y paraîtrait un « + ») */
+[data-skin="levitation"] .floor > .winX:not(.ask) { font-size: 0; }
+[data-skin="levitation"] .floor > .winX:not(.ask)::before, [data-skin="levitation"] .floor > .winX:not(.ask)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 4px; margin: -2px 0 0 -7px; border-radius: 2px; background: #fff; }
+[data-skin="levitation"] .floor > .winX:not(.ask)::after { width: 4px; height: 14px; margin: -7px 0 0 -2px; }
+[data-skin="levitation"] .floor > .winX.ask { width: 86px; margin-left: -43px; border-radius: 14px; font-size: 15px; white-space: nowrap; } [data-skin="levitation"] .sorting .winX { display: none; }
 [data-skin="levitation"] #fab { border: 0; color: #35100a; background: radial-gradient(circle at 34% 28%, #ff9a82, #ff6a4d 60%); box-shadow: 0 14px 12px -7px rgba(0, 0, 0, .6); }
 [data-skin="levitation"] #fab.snd { box-shadow: 0 0 0 4px #74d9b4, 0 16px 12px -5px rgba(0, 0, 0, .6); }
 [data-skin="levitation"] #fab:not(.drag) { transition: transform .22s cubic-bezier(.2, .9, .3, 1.1); }

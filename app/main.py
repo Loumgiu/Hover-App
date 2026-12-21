@@ -248,6 +248,19 @@ async def api_thumb(hwnd: int, request: Request):
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=4"})
 
 
+@app.post("/api/windows/{hwnd}/close")
+async def api_close(hwnd: int, request: Request):
+    """Ferme une fenêtre du PC, comme un clic sur sa croix."""
+    _require_token(request)
+    try:
+        done = await asyncio.to_thread(winapi.close_window, hwnd)
+    except Exception:
+        raise HTTPException(status_code=409, detail="Windows refuse : ce programme est lancé en administrateur")
+    if not done:
+        raise HTTPException(status_code=404, detail="Fenêtre introuvable")
+    return {"closing": True}
+
+
 @app.post("/api/windows/{hwnd}/fit")
 async def api_fit(hwnd: int, request: Request):
     """Redimensionne la fenêtre du PC à la forme de l'écran du téléphone (corps : {"w": largeur, "h": hauteur})."""

@@ -49,7 +49,10 @@ window.Skin = (() => {
         lab.onclick = go;
         if (w) add(lab, logo(w), mk('b', '', appName(w)), mk('small', '', w.minimized ? 'Réduite' : w.title));
         else add(lab, mk('b', '', 'Ton PC'), mk('small', '', n ? 'En ligne' : 'Aucune fenêtre'));
-        return [lay, line, lab];
+        if (!w) return [lay, line, lab];
+        const x = closeButton(w), u = sw - 4 * s, v = 4 * s;   // point (u, v) de la plaque : centré sur son coin haut droit, donc à moitié dehors
+        x.style.left = x0 + .866 * (u - v) - 14 + 'px'; x.style.top = y + .5 * (u + v) - 14 + 'px';   // suit sa plaque quand on la déplace
+        return [lay, line, lab, x];
       };
       const groups = []; add(floor, ...layer(null, n)); for (let i = n - 1; i >= 0; i--) add(floor, ...(groups[i] = layer(L[i], i)));
       sortable(stack, floor, L, groups, gap);

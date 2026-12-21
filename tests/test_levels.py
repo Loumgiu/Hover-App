@@ -47,11 +47,11 @@ def test_le_melangeur_regroupe_les_sessions_d_un_programme(monkeypatch):
         def GetMute(self): return self.m
 
     a, b, sys_ = Vol(), Vol(), Vol()
-    monkeypatch.setattr(pclevels, "_sessions", lambda: [("system", sys_), ("opera.exe", a), ("opera.exe", b)])
+    monkeypatch.setattr(pclevels, "_sessions", lambda: [("system", sys_, None), ("opera.exe", a, None), ("opera.exe", b, None)])
     rows = pclevels.mixer("opera.exe", 40, True)
     assert [r["name"] for r in rows] == ["Opera", "Sons du système"]
     assert (a.v, b.v, a.m, b.m, sys_.v) == (0.4, 0.4, 1, 1, 1.0)
-    assert rows[0] == {"id": "opera.exe", "name": "Opera", "volume": 40, "muted": True}
+    assert rows[0] == {"id": "opera.exe", "name": "Opera", "volume": 40, "muted": True, "icon": None}
 
 
 def test_portable_le_reglage_va_a_l_ecran_integre_sans_attendre(monkeypatch):
@@ -62,3 +62,12 @@ def test_portable_le_reglage_va_a_l_ecran_integre_sans_attendre(monkeypatch):
     monkeypatch.setattr(pclevels.time, "sleep", lambda s: (_ for _ in ()).throw(AssertionError("attente inutile")))
     assert pclevels.brightness() == 70 and pclevels.brightness(30) == 30
     assert calls == [None, 30]
+
+
+def test_fermer_une_fenetre_ne_touche_ni_le_bureau_ni_une_fenetre_inconnue(monkeypatch):
+    sent = []
+    monkeypatch.setattr(winapi.win32gui, "PostMessage", lambda *a: sent.append(a))
+    monkeypatch.setattr(winapi, "window_exists", lambda h: h in (0, 5, 6))
+    monkeypatch.setattr(winapi, "_is_app_window", lambda h: h == 5)
+    assert [winapi.close_window(h) for h in (0, 6, 7, 5)] == [False, False, False, True]
+    assert sent == [(5, winapi.win32con.WM_CLOSE, 0, 0)]

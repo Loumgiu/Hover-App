@@ -57,11 +57,12 @@
 
   /* App Switcher */
   #home, #settings, #perf { padding: max(14px, env(safe-area-inset-top)) 16px 96px; }
-  #head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  #head { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+  #head .brand { margin-right: auto; min-width: 0; }
   #pc { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; }
   #pc::before { content: '● '; color: var(--ok); font-size: 10px; vertical-align: 1px; }
   #pc.off::before { color: var(--danger); }
-  #head .icon[hidden] { display: none !important; } #btnPcs { margin-left: auto; margin-right: 10px; } #btnPcs span { display: none; } #otherPc[hidden] { display: none !important; }
+  #head .icon[hidden] { display: none !important; } #btnPcs span { display: none; } #otherPc[hidden] { display: none !important; }
   #pc { display: block; max-width: 48vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   #head .icon { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
   #search { width: 100%; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: inherit; font: inherit; margin-bottom: 12px; box-shadow: var(--shadow); }
@@ -214,6 +215,10 @@
   #levels label em { width: 46px; text-align: right; font-style: normal; font-size: 13px; color: var(--muted); } #levels #mixOpen { width: 100%; margin-top: 4px; padding: 7px; font-size: 13px; }
   body.appsTab #levels, body.appsTab #deskBtn { display: none; }
   .mixRow { display: flex; align-items: center; gap: 10px; } .mixRow > button { flex: none; width: 44px; height: 44px; padding: 0; } .mixRow .lvl { flex: 1; min-width: 0; margin: 4px 0; } .mixRow .lvl b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mixRow.off .lvl { opacity: .5; }
+  .winX { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0; border-radius: 15px; border: 0; background: #ff6a4d; color: #fff; font-size: 19px; font-weight: 700; line-height: 1; }
+  .winX.ask { padding: 0 12px; font-size: 13px; }
+  .tile { position: relative; } .tile .winX { position: absolute; top: 2px; right: 2px; }
+  .mixRow .lvl b { display: flex; align-items: center; gap: 8px; } .mixRow .lvl b .avatar { flex: none; width: 24px; height: 24px; border-radius: 6px; font-size: 13px; display: grid; place-items: center; color: #fff; }
   #sizeSheet { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(16,24,40,.45); align-items: flex-end; }
   #sizeSheet.open { display: flex; }
   #sizeBox { width: 100%; max-height: 92dvh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 16px 14px max(16px, env(safe-area-inset-bottom)); }
@@ -799,6 +804,22 @@ function paintLogo(el, key) {   // remplace l'initiale colorée par le vrai logo
 // ---- App Switcher ----
 let windows = [], filter = 'Tout', categories = [], tiles = new Map(), thumbQueue = [], thumbBusy = 0;
 
+// Croix de fermeture d'une fenêtre du PC : un premier appui demande confirmation, le second ferme
+function closeButton(w) {
+  const x = document.createElement('span'); x.className = 'winX'; x.dataset.hwnd = w.hwnd; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Fermer ' + appName(w)); x.textContent = '×';
+  let armed = 0;
+  x.onclick = async ev => {
+    ev.stopPropagation(); ev.preventDefault();
+    if (!armed) { x.classList.add('ask'); x.textContent = 'Fermer ?'; armed = setTimeout(() => { armed = 0; x.classList.remove('ask'); x.textContent = '×'; }, 3000); return; }
+    clearTimeout(armed); armed = 0; x.textContent = '…';
+    try {
+      await api(`/api/windows/${w.hwnd}/close`, { method: 'POST' });
+      await new Promise(r => setTimeout(r, 900)); await refresh(true);
+      if (windows.some(o => o.hwnd === w.hwnd)) toast('La fenêtre est encore ouverte : elle attend peut-être une réponse sur le PC', 4500);
+    } catch (e) { toast(e.message, 4000); x.classList.remove('ask'); x.textContent = '×'; }
+  };
+  return x;
+}
 function colorOf(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 55% 45%)`; }
 function appName(w) { if (w.kind === 'browser') return w.mobile ? 'Navigateur mobile' : 'Navigateur PC'; if (w.app) return w.app; const p = w.process || '?'; return p.charAt(0).toUpperCase() + p.slice(1); }
 
@@ -862,6 +883,7 @@ function render(force) {
       t = { el, url: null, at: 0 }; tiles.set(w.key, t);
     }
     t.el.onclick = () => openWindow(w);
+    if (w.kind !== 'browser' && !t.el.querySelector('.winX')) t.el.appendChild(closeButton(w));
     const av = t.el.querySelector('.avatar');
     av.textContent = appName(w).charAt(0); av.style.background = colorOf(w.process);
     paintLogo(av, w.kind === 'browser' ? edgeIcon() : w.icon);
@@ -1005,7 +1027,8 @@ function drawMix(apps) {   // une ligne par programme qui fait (ou peut faire) d
     for (const a of apps) {
       const row = document.createElement('div'); row.className = 'mixRow'; row.dataset.id = a.id;
       row.innerHTML = '<button type="button" aria-label="Couper ou remettre"></button><label class="lvl"><span><b></b><em></em></span><input type="range" min="0" max="100"></label>';
-      row.querySelector('b').textContent = a.name;
+      const av = document.createElement('span'); av.className = 'avatar'; av.textContent = a.name.charAt(0); av.style.background = colorOf(a.id); paintLogo(av, a.icon);
+      row.querySelector('b').append(av, document.createTextNode(a.name));
       row.querySelector('input').oninput = e => { row.querySelector('em').textContent = e.target.value + ' %'; sendApp({ app: a.id, app_volume: +e.target.value }); };
       row.querySelector('button').onclick = () => sendApp({ app: a.id, app_muted: !row.classList.contains('off') });
       box.appendChild(row);

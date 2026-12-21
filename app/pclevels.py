@@ -8,7 +8,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from . import audio
+from . import audio, catalog
 
 log = logging.getLogger("uvicorn.error")
 
@@ -140,7 +140,13 @@ def _sessions() -> list:
         try:
             if s.ProcessId == os.getpid():
                 continue
-            found.append((s.Process.name() if s.Process else "system", s.SimpleAudioVolume))
+            name, exe = (s.Process.name(), None) if s.Process else ("system", None)
+            if s.Process:
+                try:
+                    exe = s.Process.exe()
+                except Exception:
+                    pass   # programme protégé : on garde son initiale
+            found.append((name, s.SimpleAudioVolume, exe))
         except Exception:
             continue   # programme qui vient de se fermer
     return found
@@ -153,17 +159,27 @@ def _app_name(key: str) -> str:
     return name[:1].upper() + name[1:]
 
 
+def _icon(key: str, exe: str | None) -> str | None:
+    """Clé du logo officiel du programme (le même que sur l'accueil)."""
+    if not exe:
+        return None
+    try:
+        return catalog.window_icon_key({"exe": exe, "process": key[:-4] if key.lower().endswith(".exe") else key, "title": ""}, catalog.apps())
+    except Exception:
+        return None
+
+
 def mixer(app: str | None = None, value: int | None = None, muted: bool | None = None) -> list[dict]:
     """Volume de chaque programme. Un même programme peut avoir plusieurs sessions : elles sont réglées ensemble, une seule ligne."""
     rows: dict[str, dict] = {}
     try:
-        for key, vol in _sessions():
+        for key, vol, exe in _sessions():
             if key == app:
                 if value is not None:
                     vol.SetMasterVolume(value / 100, None)
                 if muted is not None:
                     vol.SetMute(1 if muted else 0, None)
-            rows.setdefault(key, {"id": key, "name": _app_name(key), "volume": round(vol.GetMasterVolume() * 100), "muted": bool(vol.GetMute())})
+            rows.setdefault(key, {"id": key, "name": _app_name(key), "volume": round(vol.GetMasterVolume() * 100), "muted": bool(vol.GetMute()), "icon": _icon(key, exe)})
     except Exception:
         log.info("[mélangeur] indisponible", exc_info=True)
     return sorted(rows.values(), key=lambda r: (r["id"] == "system", r["name"].lower()))

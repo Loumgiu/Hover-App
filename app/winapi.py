@@ -132,6 +132,14 @@ def get_rect(hwnd: int) -> Rect | None:
     return Rect(r.left, r.top, w, h)
 
 
+def close_window(hwnd: int) -> bool:
+    """Demande à la fenêtre de se fermer, comme sa croix : le programme peut encore proposer d'enregistrer."""
+    if hwnd == DESKTOP or not window_exists(hwnd) or not _is_app_window(hwnd):
+        return False
+    win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
+    return True
+
+
 def focus_window(hwnd: int) -> bool:
     """Restaure et met la fenêtre au premier plan. Renvoie True si elle l'est ensuite."""
     if hwnd == DESKTOP:
