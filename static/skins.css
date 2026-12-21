@@ -80,13 +80,11 @@
 [data-skin="levitation"] .lab b { font-size: 15px; line-height: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 [data-skin="levitation"] .lab small { font-size: 13px; line-height: 17px; color: var(--muted); width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 [data-skin="levitation"] .lab.front small { color: #ffb9a8; }
-[data-skin="levitation"] .dock { flex: none; background: #eef6f5; color: #0b2c35; border-radius: 30px 30px 0 0; padding: 14px 0 max(18px, env(safe-area-inset-bottom)); }
-[data-skin="levitation"] .dock .hd { display: flex; justify-content: space-between; align-items: center; padding: 0 20px 0 24px; } [data-skin="levitation"] .dock h2 { margin: 0; font-size: 17px; }
-[data-skin="levitation"] .dock .find { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #0b2c35; color: #fff; display: grid; place-items: center; }
-[data-skin="levitation"] .dock .apps { display: flex; gap: 8px; overflow-x: auto; padding: 12px 18px 0; min-height: 96px; scrollbar-width: none; }
-[data-skin="levitation"] .dock .apps button { flex: none; width: 76px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 9px; font-size: 13px; line-height: 17px; }
-[data-skin="levitation"] .plate { width: 56px; height: 56px; border-radius: 17px; background: #fff; display: grid; place-items: center; box-shadow: 0 12px 10px -7px rgba(11, 44, 53, .42); }
-[data-skin="levitation"] .plate .avatar { width: 36px; height: 36px; } [data-skin="levitation"] .dock .nm { width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* la loupe flotte par-dessus la pile, qui descend jusqu'au bas de l'écran et s'y estompe : aucune bande ne coupe les fenêtres */
+[data-skin="levitation"] body:not(.appsTab) #home { padding-bottom: 0; }
+[data-skin="levitation"] .dock { position: fixed; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 5; }
+[data-skin="levitation"] .stack { -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 56px), transparent); }
+[data-skin="levitation"] .dock .find { width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: #eef6f5; color: #0b2c35; display: grid; place-items: center; box-shadow: 0 14px 12px -7px rgba(0, 0, 0, .6); }
 [data-skin="levitation"] #fab { border: 0; color: #35100a; background: radial-gradient(circle at 34% 28%, #ff9a82, #ff6a4d 60%); box-shadow: 0 14px 12px -7px rgba(0, 0, 0, .6); }
 [data-skin="levitation"] #fab.snd { box-shadow: 0 0 0 4px #74d9b4, 0 16px 12px -5px rgba(0, 0, 0, .6); }
 [data-skin="levitation"] #fab:not(.drag) { transition: transform .22s cubic-bezier(.2, .9, .3, 1.1); }
@@ -184,7 +182,7 @@
 /* Téléphone à l'horizontale : les blocs se rangent côte à côte */
 @media (orientation: landscape) and (max-height: 520px) {
   [data-sk] #view.full.keysOn.pad #keys { bottom: 0; }
-  [data-skin="levitation"] #skinHome { flex-direction: row; } [data-skin="levitation"] .dock { width: 290px; border-radius: 30px 0 0 0; } [data-skin="levitation"] .dock .apps { flex-wrap: wrap; max-height: calc(100dvh - 160px); overflow-y: auto; }
+  [data-skin="levitation"] #skinHome { flex-direction: row; }
   [data-skin="machine"] #skinHome { flex-direction: row; align-items: stretch; } [data-skin="machine"] .lcd { flex: 1.2; } [data-skin="machine"] .scr { height: 100%; } [data-skin="machine"] .keysrow { width: 150px; grid-template-columns: 1fr 1fr; align-content: space-between; } [data-skin="machine"] .keysrow .take { grid-column: span 2; }
   [data-skin="machine"] #fsMenu button { min-height: 44px; }
   [data-skin="affiche"] .band.first { flex-basis: 200px; } [data-skin="affiche"] .foot { height: 64px; }

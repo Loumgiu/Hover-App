@@ -22,6 +22,8 @@ Python Software Foundation License : https://docs.python.org/3.11/license.html
 
 | Composant | Version | Licence |
 |---|---|---|
+| [aioice](https://pypi.org/project/aioice/0.15.1/) | 0.15.1 | BSD-3-Clause |
+| [aiortc](https://pypi.org/project/aiortc/1.17.2/) | 1.17.2 | BSD-3-Clause |
 | [annotated-doc](https://pypi.org/project/annotated-doc/0.0.7/) | 0.0.7 | MIT |
 | [annotated-types](https://pypi.org/project/annotated-types/0.8.0/) | 0.8.0 | MIT |
 | [anyio](https://pypi.org/project/anyio/4.16.0/) | 4.16.0 | MIT |
@@ -30,11 +32,14 @@ Python Software Foundation License : https://docs.python.org/3.11/license.html
 | [click](https://pypi.org/project/click/8.5.1/) | 8.5.1 | BSD-3-Clause |
 | [comtypes](https://pypi.org/project/comtypes/1.5.0/) | 1.5.0 | MIT |
 | [cryptography](https://pypi.org/project/cryptography/51.0.1/) | 51.0.1 | Apache-2.0 OR BSD-3-Clause |
+| [dnspython](https://pypi.org/project/dnspython/2.9.2/) | 2.9.2 | ISC |
 | [dxcam](https://pypi.org/project/dxcam/0.3.0/) | 0.3.0 | MIT |
 | [fastapi](https://pypi.org/project/fastapi/0.168.3/) | 0.168.3 | MIT |
+| [google-crc32c](https://pypi.org/project/google-crc32c/1.9.1/) | 1.9.1 | Apache-2.0 |
 | [h11](https://pypi.org/project/h11/0.16.0/) | 0.16.0 | MIT License |
 | [httptools](https://pypi.org/project/httptools/0.9.0/) | 0.9.0 | MIT |
 | [idna](https://pypi.org/project/idna/3.22/) | 3.22 | BSD-3-Clause |
+| [ifaddr](https://pypi.org/project/ifaddr/0.2.0/) | 0.2.0 | MIT License |
 | [mss](https://pypi.org/project/mss/10.2.0/) | 10.2.0 | MIT License |
 | [numpy](https://pypi.org/project/numpy/2.4.6/) | 2.4.6 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
 | [opentelemetry-api](https://pypi.org/project/opentelemetry-api/1.46.2/) | 1.46.2 | Apache-2.0 |
@@ -45,6 +50,9 @@ Python Software Foundation License : https://docs.python.org/3.11/license.html
 | [pycparser](https://pypi.org/project/pycparser/3.12/) | 3.12 | BSD-3-Clause |
 | [pydantic](https://pypi.org/project/pydantic/2.14.4/) | 2.14.4 | MIT |
 | [pydantic_core](https://pypi.org/project/pydantic_core/2.50.5/) | 2.50.5 | MIT |
+| [pyee](https://pypi.org/project/pyee/13.0.1/) | 13.0.1 | MIT License |
+| [pylibsrtp](https://pypi.org/project/pylibsrtp/1.2.0/) | 1.2.0 | BSD-3-Clause |
+| [pyOpenSSL](https://pypi.org/project/pyOpenSSL/26.5.1/) | 26.5.1 |  |
 | [python-dotenv](https://pypi.org/project/python-dotenv/1.2.4/) | 1.2.4 |  |
 | [pywin32](https://pypi.org/project/pywin32/312/) | 312 | Python Software Foundation License |
 | [PyYAML](https://pypi.org/project/PyYAML/6.0.5/) | 6.0.5 | MIT License |

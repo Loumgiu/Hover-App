@@ -31,7 +31,7 @@ window.Skin = (() => {
       const s = Math.min(stack.clientWidth / 390, 1.35), sw = 170 * s, sh = 122 * s, x0 = 14 * s + .866 * sh, rx = x0 + .866 * sw, tall = (sw + sh) / 2 + 12 * s;
       const n = L.length, room = stack.clientHeight - tall - 26, gap = n ? Math.max(86, Math.min(118 * s, room / n)) : 0;
       const top = Math.max(10, (room - n * gap) / 2 + 10);
-      add(stack, floor); floor.style.height = top + n * gap + tall + 14 + 'px';
+      add(stack, floor); floor.style.height = top + n * gap + tall + 84 + 'px';   // de la marge en bas : la dernière plaque peut défiler au-dessus de la loupe
       const disc = mk('div', 'disc'); disc.style.cssText = `left:${x0 - 1.15 * sw}px;width:${2.3 * sw}px;height:${.95 * sw}px;top:${top + n * gap + tall / 2 - .475 * sw}px`; floor.append(disc);
       const layer = (w, i) => {
         const y = top + i * gap, lay = mk('div', 'lay' + (w ? '' : ' base') + (w && w.minimized ? ' min' : '')), cy = y + sw / 2;
@@ -158,13 +158,11 @@ window.Skin = (() => {
     stack.addEventListener('contextmenu', e => e.preventDefault());
     if (!localStorage.getItem('rd_sorted')) { localStorage.setItem('rd_sorted', '0'); toast('Astuce : reste appuyé sur une fenêtre pour la changer de place', 5000); }
   }
-  function drawDock(d) {   // Lévitation : favoris d'abord, puis les autres applications du PC
+  function drawDock(d) {   // Lévitation : une simple loupe pour chercher et lancer une application
     if (!d) return; d.textContent = '';
     const find = mk('button', 'find'); find.setAttribute('aria-label', 'Rechercher une application'); find.onclick = () => openApps(true);
     find.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>';
-    const row = mk('div', 'apps'), all = [...apps.filter(a => a.favorite), ...apps.filter(a => !a.favorite)].slice(0, 12);
-    for (const a of all) { const b = mk('button'), i = mk('span', 'avatar', a.name.charAt(0).toUpperCase()); i.style.background = colorOf(a.name); paintLogo(i, a.icon); b.onclick = () => launchApp(a); add(b, add(mk('span', 'plate'), i), mk('span', 'nm', a.name)); row.append(b); }
-    add(d, add(mk('div', 'hd'), mk('h2', '', 'Faire décoller'), find), row);
+    d.append(find);
   }
 
   function paint(key, url) {
@@ -194,7 +192,15 @@ window.Skin = (() => {
   function placeMenu(f) {
     const m = el('fsMenu'); if (!on()) return false;
     m.classList.toggle('flat', id === 'levitation' && !roomy()); m.style.left = m.style.top = '';
-    const b = [...m.querySelectorAll('button:not(#fsClose)')];
+    // Sept actions au plus sur le grand arc (au-delà les ronds recouvrent les libellés) ; Bureau et Réglages vont sur un petit arc intérieur
+    const b = [...m.querySelectorAll('button:not(#fsClose):not(#fsDesk):not(#fsPc)')];
+    ['fsDesk', 'fsPc'].forEach((name, i) => {
+      const n = el(name);
+      if (id !== 'levitation' || !roomy()) { n.style.left = n.style.top = ''; return; }
+      const dx = (f.left ? 1 : -1) * 78, dy = i ? 50 : -50;
+      n.style.left = f.x + 26 + dx - 38 + 'px'; n.style.top = f.y + 26 + dy - 29 + 'px';
+      n.style.setProperty('--fx', -dx + 'px'); n.style.setProperty('--fy', -dy + 'px');
+    });
     b.forEach((n, i) => {
       if (id !== 'levitation' || !roomy()) { n.style.left = n.style.top = ''; return; }
       const a = (90 + (f.left ? -1 : 1) * 180 * i / (b.length - 1)) * Math.PI / 180;

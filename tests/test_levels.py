@@ -18,9 +18,36 @@ def test_les_reglages_sont_bornes_et_le_son_coupe_par_hover_n_est_pas_touche(mon
 
     monkeypatch.setattr(audio, "_volume", lambda: Vol())
     monkeypatch.setattr(pclevels, "brightness", lambda value=None: calls.append(("lum", value)) if value is not None else None)
+    monkeypatch.setattr(pclevels, "mixer", lambda *a: [])
     state = tmp_path / "mute"
     monkeypatch.setattr(audio, "STATE_FILE", state)
     state.write_text("{}")                       # le téléphone écoute : Hover a coupé le son
     out = pclevels.apply({"volume": 250, "brightness": -5, "muted": False})
     assert calls == [("volume", 1.0), ("lum", 0)]
-    assert out == {"volume": 50, "muted": True, "listening": True, "brightness": None}
+    assert out == {"volume": 50, "muted": True, "listening": True, "brightness": None, "apps": []}
+
+
+def test_un_ecran_momentanement_muet_garde_son_curseur(monkeypatch):
+    answers = iter([50, None, None, 30])
+    monkeypatch.setattr(pclevels, "_ddc", lambda value: next(answers))
+    monkeypatch.setattr(pclevels, "_known", None)
+    monkeypatch.setattr(pclevels, "PAUSE", 0)
+    assert pclevels.brightness() == 50          # lu
+    assert pclevels.brightness() == 50          # l'écran ne répond pas : dernière valeur, pas « indisponible »
+    assert pclevels.brightness(30) == 30        # réglage qui passe au deuxième essai
+
+
+def test_le_melangeur_regroupe_les_sessions_d_un_programme(monkeypatch):
+    class Vol:
+        def __init__(self): self.v, self.m = 1.0, 0
+        def SetMasterVolume(self, v, _): self.v = v
+        def SetMute(self, m, _): self.m = m
+        def GetMasterVolume(self): return self.v
+        def GetMute(self): return self.m
+
+    a, b, sys_ = Vol(), Vol(), Vol()
+    monkeypatch.setattr(pclevels, "_sessions", lambda: [("system", sys_), ("opera.exe", a), ("opera.exe", b)])
+    rows = pclevels.mixer("opera.exe", 40, True)
+    assert [r["name"] for r in rows] == ["Opera", "Sons du système"]
+    assert (a.v, b.v, a.m, b.m, sys_.v) == (0.4, 0.4, 1, 1, 1.0)
+    assert rows[0] == {"id": "opera.exe", "name": "Opera", "volume": 40, "muted": True}

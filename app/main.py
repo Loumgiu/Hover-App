@@ -311,7 +311,7 @@ async def api_set_levels(request: Request):
     _require_token(request)
     try:
         body = await request.json()
-        changes = {k: body[k] for k in ("volume", "muted", "brightness") if k in body}
+        changes = {k: body[k] for k in ("volume", "muted", "brightness", "app", "app_volume", "app_muted") if k in body}
         return await asyncio.to_thread(pclevels.apply, changes)
     except (ValueError, TypeError, AttributeError):
         raise HTTPException(status_code=400, detail="Réglage invalide")

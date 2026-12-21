@@ -204,6 +204,16 @@
   .perf canvas { display: block; width: 100%; height: 72px; margin: 8px 0 6px; background: transparent; } .perf small { display: block; font-size: 12px; color: var(--muted); }
   .pfBar { height: 10px; border-radius: 6px; background: var(--field); margin: 10px 0 8px; overflow: hidden; } .pfBar i { display: block; height: 100%; background: var(--accent); }
   #perfNote { font-size: 12px; color: var(--muted); text-align: center; padding: 8px 16px; }
+  #levels { flex: none; margin: 0 16px 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+  #levels #levelsHead { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 11px 14px; border: 0; background: none; font-size: 14px; text-align: left; }
+  #levelsHead span { flex: 1; } #levelsHead em { font-style: normal; font-size: 13px; color: var(--muted); }
+  #levelsHead i { width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+  #levels.open #levelsHead i { transform: translateY(2px) rotate(225deg); }
+  #levelsBody { display: none; padding: 0 14px 10px; } #levels.open #levelsBody { display: block; }
+  #levels label { display: flex; align-items: center; gap: 10px; } #levels svg { flex: none; } #levels input { flex: 1; height: 34px; accent-color: var(--accent); min-width: 0; }
+  #levels label em { width: 46px; text-align: right; font-style: normal; font-size: 13px; color: var(--muted); } #levels #mixOpen { width: 100%; margin-top: 4px; padding: 7px; font-size: 13px; }
+  body.appsTab #levels, body.appsTab #deskBtn { display: none; }
+  .mixRow { display: flex; align-items: center; gap: 10px; } .mixRow > button { flex: none; width: 44px; height: 44px; padding: 0; } .mixRow .lvl { flex: 1; min-width: 0; margin: 4px 0; } .mixRow .lvl b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mixRow.off .lvl { opacity: .5; }
   #sizeSheet { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(16,24,40,.45); align-items: flex-end; }
   #sizeSheet.open { display: flex; }
   #sizeBox { width: 100%; max-height: 92dvh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 16px 14px max(16px, env(safe-area-inset-bottom)); }
@@ -251,6 +261,14 @@
     <button class="icon" id="btnSet" onclick="goTab('settings')" aria-label="Réglages"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span>Réglages</span></button>
   </div>
   <button id="deskBtn" onclick="openDesktop()"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg><span><b>Bureau du PC</b><small>Tout l'écran, comme devant l'ordinateur</small></span></button>
+  <div id="levels">
+    <button id="levelsHead" onclick="toggleLevels()" aria-expanded="false" aria-controls="levelsBody"><span>Son et luminosité</span><em id="levelsSum"></em><i></i></button>
+    <div id="levelsBody">
+    <label><svg aria-label="Volume du PC" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6"/></svg><input id="homeVol" type="range" min="0" max="100" disabled oninput="slidePc('volume', this.value)"><em id="homeVolVal"></em></label>
+    <label><svg aria-label="Luminosité du PC" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><input id="homeLum" type="range" min="0" max="100" disabled oninput="slidePc('brightness', this.value)"><em id="homeLumVal"></em></label>
+    <button id="mixOpen" onclick="openPc()">Mélangeur de son</button>
+    </div>
+  </div>
   <div class="seg" id="homeSeg"><button id="segRun" class="on" onclick="setHomeTab('run')">En cours</button><button id="segApps" onclick="setHomeTab('apps')">Applications</button></div>
   <input id="search" type="search" placeholder="Rechercher une fenêtre…" autocomplete="off">
   <div id="msg"></div>
@@ -352,6 +370,8 @@
     <label class="lvl"><span>Volume<em id="pcVolVal"></em></span><input id="pcVol" type="range" min="0" max="100" oninput="slidePc('volume', this.value)"></label>
     <label class="lvl"><span>Luminosité<em id="pcLumVal"></em></span><input id="pcLum" type="range" min="0" max="100" oninput="slidePc('brightness', this.value)"></label>
     <button class="reset" id="pcMute" onclick="toggleMute()">Couper le son du PC</button>
+    <h3 id="mixTitle">Mélangeur</h3>
+    <div id="mix"></div>
     <p id="pcNote"></p>
     <button class="reset" onclick="closePc()">Fermer</button>
   </div>
@@ -419,7 +439,7 @@
     <div id="deckLcd"><span></span><span></span></div>
     <button onclick="closeView()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></span><span class="lb">Accueil</span><span class="st"></span></button>
     <button id="fsDesk" onclick="toggleMenu(false); switchTo(desktopWin(), current && current.desktop)"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg></span><span class="lb">Bureau</span><span class="st"></span></button>
-    <button id="fsPc" onclick="openPc()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span><span class="lb">Son/lumière</span><span class="st"></span></button>
+    <button id="fsPc" onclick="openPc()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span><span class="lb">Réglages</span><span class="st"></span></button>
     <button id="fsTabs" onclick="openTabs()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></span><span class="lb">Onglets</span><span class="st"></span></button>
     <button id="fsSize" onclick="openSize()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span><span class="lb">Adapter</span><span class="st"></span></button>
     <button id="fsPad" onclick="toggleMode()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15h16M12 15v5"/></svg></span><span class="lb">Trackpad</span><span class="st"></span></button>
@@ -785,8 +805,9 @@ function appName(w) { if (w.kind === 'browser') return w.mobile ? 'Navigateur mo
 async function startHome() {
   show('home'); if (homeTab === 'run') Skin.wait(); if (BROWSER_ON) loadShortcuts();
   $('search').value = ''; filter = 'Tout'; loadApps();
+  loadLevels();
   await refresh(true);
-  stopTimer(); timer = setInterval(() => refresh(false), 5000);
+  stopTimer(); timer = setInterval(() => { refresh(false); if ($('home').classList.contains('on') && !document.hidden) loadLevels(); }, 5000);
 }
 function stopTimer() { clearInterval(timer); timer = null; }
 
@@ -948,23 +969,63 @@ async function openPc() {
 }
 function closePc() { $('pcSheet').classList.remove('open'); }
 function showPc(l) {
-  for (const [k, id] of [['volume', 'pcVol'], ['brightness', 'pcLum']]) {
+  for (const [k, id] of [['volume', 'pcVol'], ['brightness', 'pcLum'], ['volume', 'homeVol'], ['brightness', 'homeLum']]) {
     const none = l[k] === null, r = $(id); r.disabled = none;
-    if (!none && !(k in pcPending)) r.value = l[k];
-    $(id + 'Val').textContent = none ? 'indisponible' : r.value + ' %';
+    if (!none && !(k in pcPending) && r !== document.activeElement) r.value = l[k];
+    $(id + 'Val').textContent = none ? (id.startsWith('home') ? '–' : 'indisponible') : r.value + ' %';
   }
+  drawMix(l.apps || []); levelsSum();
   $('pcMute').textContent = l.muted ? 'Remettre le son du PC' : 'Couper le son du PC'; $('pcMute').disabled = !!l.listening; $('pcMute').dataset.on = l.muted ? '1' : '';
   $('pcNote').textContent = [l.listening ? 'Le téléphone écoute : Hover coupe le son du PC pour ne pas l\'entendre deux fois. Le volume du téléphone se règle avec ses boutons.' : '',
     l.brightness === null ? 'Luminosité : ton écran ne la laisse pas régler. Sur un écran externe, active « DDC/CI » dans son menu.' : ''].filter(Boolean).join(' ');
 }
 function slidePc(key, value) {   // le curseur envoie au plus 8 fois par seconde (un écran met du temps à répondre)
-  pcPending[key] = +value; $(key === 'volume' ? 'pcVolVal' : 'pcLumVal').textContent = value + ' %';
+  pcPending[key] = +value;
+  for (const id of key === 'volume' ? ['pcVol', 'homeVol'] : ['pcLum', 'homeLum']) { if (+$(id).value !== +value) $(id).value = value; $(id + 'Val').textContent = value + ' %'; }
+  levelsSum();
   if (!pcTimer) pcTimer = setTimeout(flushPc, 120);
 }
 async function flushPc() {
   const body = pcPending; pcPending = {};
   try { showPc(await api('/api/levels', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })); } catch (e) { $('pcNote').textContent = e.message; }
   pcTimer = Object.keys(pcPending).length ? setTimeout(flushPc, 120) : 0;
+}
+function toggleLevels() {   // fermé par défaut : une ligne ; ouvert : les curseurs et le mélangeur
+  const open = $('levels').classList.toggle('open'); $('levelsHead').setAttribute('aria-expanded', open); if (open) loadLevels();
+}
+function levelsSum() {
+  const v = (id, name) => $(id).disabled ? '' : name + ' ' + $(id).value + ' %';
+  $('levelsSum').textContent = [v('homeVol', '🔊'), v('homeLum', '☀')].filter(Boolean).join('   ');
+}
+async function loadLevels() { if (pcTimer) return; try { showPc(await api('/api/levels')); } catch (e) {} }
+function drawMix(apps) {   // une ligne par programme qui fait (ou peut faire) du son, comme le mélangeur de Windows
+  const box = $('mix'); $('mixTitle').style.display = apps.length ? '' : 'none';
+  if (box.dataset.ids !== apps.map(a => a.id).join('|')) {
+    box.textContent = ''; box.dataset.ids = apps.map(a => a.id).join('|');
+    for (const a of apps) {
+      const row = document.createElement('div'); row.className = 'mixRow'; row.dataset.id = a.id;
+      row.innerHTML = '<button type="button" aria-label="Couper ou remettre"></button><label class="lvl"><span><b></b><em></em></span><input type="range" min="0" max="100"></label>';
+      row.querySelector('b').textContent = a.name;
+      row.querySelector('input').oninput = e => { row.querySelector('em').textContent = e.target.value + ' %'; sendApp({ app: a.id, app_volume: +e.target.value }); };
+      row.querySelector('button').onclick = () => sendApp({ app: a.id, app_muted: !row.classList.contains('off') });
+      box.appendChild(row);
+    }
+  }
+  apps.forEach((a, i) => {
+    const row = box.children[i], r = row.querySelector('input');
+    if (r !== document.activeElement && !mixTimer) r.value = a.volume;
+    row.querySelector('em').textContent = r.value + ' %'; row.classList.toggle('off', a.muted);
+    row.querySelector('button').textContent = a.muted ? '🔇' : '🔊';
+  });
+}
+let mixTimer = 0, mixBody = null;
+function sendApp(body) {   // au plus 8 envois par seconde, le dernier toujours transmis
+  mixBody = body;
+  if (!mixTimer) mixTimer = setTimeout(async () => {
+    const b = mixBody; mixBody = null; let l = null;
+    try { l = await api('/api/levels', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); } catch (e) { $('pcNote').textContent = e.message; }
+    mixTimer = 0; if (mixBody) sendApp(mixBody); else if (l) showPc(l);
+  }, 120);
 }
 function toggleMute() { pcPending.muted = !$('pcMute').dataset.on; if (!pcTimer) pcTimer = setTimeout(flushPc, 0); }
 

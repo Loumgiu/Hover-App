@@ -3,6 +3,9 @@ La luminosité passe par le câble de l'écran (DDC/CI) pour un écran externe, 
 Un écran qui n'accepte ni l'un ni l'autre renvoie None : le téléphone le dit au lieu de montrer un curseur mort."""
 import ctypes
 import logging
+import os
+import threading
+import time
 from ctypes import wintypes
 
 from . import audio
@@ -31,22 +34,29 @@ def _physical_monitors() -> list:
     return found
 
 
+# Un écran externe répond mal pendant une à quelques secondes après un réglage : on insiste, et on se souvient de la dernière valeur.
+RETRIES, PAUSE = 6, 0.3
+_lock = threading.Lock()
+_ranges: dict[int, tuple[int, int]] = {}   # rang de l'écran -> (mini, maxi) annoncés
+_known: int | None = None                  # dernière luminosité lue ou réglée sur un écran externe
+
+
 def _ddc(value: int | None) -> int | None:
     """Lit (value=None) ou règle la luminosité des écrans externes. Renvoie le pourcentage du premier écran qui répond."""
     dxva2 = ctypes.windll.dxva2
     result = None
-    for handle in _physical_monitors():
+    for index, handle in enumerate(_physical_monitors()):
         try:
-            lo, cur, hi = wintypes.DWORD(), wintypes.DWORD(), wintypes.DWORD()
-            if not dxva2.GetMonitorBrightness(handle, ctypes.byref(lo), ctypes.byref(cur), ctypes.byref(hi)) or hi.value <= lo.value:
-                continue
-            if value is not None:
-                if not dxva2.SetMonitorBrightness(handle, lo.value + round((hi.value - lo.value) * value / 100)):
-                    continue
-                percent = value
-            else:
-                percent = round((cur.value - lo.value) * 100 / (hi.value - lo.value))
-            result = percent if result is None else result
+            if value is None or index not in _ranges:
+                lo, cur, hi = wintypes.DWORD(), wintypes.DWORD(), wintypes.DWORD()
+                if dxva2.GetMonitorBrightness(handle, ctypes.byref(lo), ctypes.byref(cur), ctypes.byref(hi)) and hi.value > lo.value:
+                    _ranges[index] = (lo.value, hi.value)
+                    if value is None and result is None:
+                        result = round((cur.value - lo.value) * 100 / (hi.value - lo.value))
+            if value is not None and index in _ranges:   # l'écriture ne dépend pas d'une lecture réussie juste avant
+                lo_, hi_ = _ranges[index]
+                if dxva2.SetMonitorBrightness(handle, lo_ + round((hi_ - lo_) * value / 100)) and result is None:
+                    result = value
         finally:
             dxva2.DestroyPhysicalMonitor(handle)
     return result
@@ -75,12 +85,25 @@ def _wmi(value: int | None) -> int | None:
 
 
 def brightness(value: int | None = None) -> int | None:
-    try:
-        found = _ddc(value)
-    except Exception:
-        log.info("[luminosité] DDC/CI indisponible", exc_info=True)
-        found = None
-    return found if found is not None else _wmi(value)
+    global _known
+    with _lock:   # deux réglages en même temps sur le même câble se font échouer
+        tries = RETRIES if value is not None else 1 if _known is not None else 3
+        for attempt in range(tries):
+            try:
+                found = _ddc(value)
+            except Exception:
+                log.info("[luminosité] DDC/CI indisponible", exc_info=True)
+                found = None
+            if found is not None:
+                _known = found
+                return found
+            if attempt + 1 < tries:
+                time.sleep(PAUSE)
+        if _known is not None:   # écran externe connu mais occupé : on garde sa dernière valeur au lieu de le déclarer absent
+            if value is not None:
+                log.info("[luminosité] l'écran n'a pas pris le réglage %d %%", value)
+            return _known
+        return _wmi(value)
 
 
 def volume(value: int | None = None, muted: bool | None = None) -> tuple[int | None, bool]:
@@ -97,9 +120,51 @@ def volume(value: int | None = None, muted: bool | None = None) -> tuple[int | N
         return None, False
 
 
+def _sessions() -> list:
+    """Les programmes qui ont une ligne dans le mélangeur de Windows : (identifiant, réglage de volume)."""
+    import comtypes
+    try:
+        comtypes.CoInitialize()
+    except OSError:
+        pass
+    from pycaw.pycaw import AudioUtilities
+    found = []
+    for s in AudioUtilities.GetAllSessions():
+        try:
+            if s.ProcessId == os.getpid():
+                continue
+            found.append((s.Process.name() if s.Process else "system", s.SimpleAudioVolume))
+        except Exception:
+            continue   # programme qui vient de se fermer
+    return found
+
+
+def _app_name(key: str) -> str:
+    if key == "system":
+        return "Sons du système"
+    name = key[:-4] if key.lower().endswith(".exe") else key
+    return name[:1].upper() + name[1:]
+
+
+def mixer(app: str | None = None, value: int | None = None, muted: bool | None = None) -> list[dict]:
+    """Volume de chaque programme. Un même programme peut avoir plusieurs sessions : elles sont réglées ensemble, une seule ligne."""
+    rows: dict[str, dict] = {}
+    try:
+        for key, vol in _sessions():
+            if key == app:
+                if value is not None:
+                    vol.SetMasterVolume(value / 100, None)
+                if muted is not None:
+                    vol.SetMute(1 if muted else 0, None)
+            rows.setdefault(key, {"id": key, "name": _app_name(key), "volume": round(vol.GetMasterVolume() * 100), "muted": bool(vol.GetMute())})
+    except Exception:
+        log.info("[mélangeur] indisponible", exc_info=True)
+    return sorted(rows.values(), key=lambda r: (r["id"] == "system", r["name"].lower()))
+
+
 def read() -> dict:
     percent, muted = volume()
-    return {"volume": percent, "muted": muted, "listening": audio.STATE_FILE.exists(), "brightness": brightness()}
+    return {"volume": percent, "muted": muted, "listening": audio.STATE_FILE.exists(), "brightness": brightness(), "apps": mixer()}
 
 
 def apply(changes: dict) -> dict:
@@ -107,6 +172,9 @@ def apply(changes: dict) -> dict:
         return min(100, max(0, int(v)))
     if "volume" in changes or "muted" in changes:
         volume(level(changes["volume"]) if "volume" in changes else None, bool(changes["muted"]) if "muted" in changes else None)
+    if "app" in changes:
+        mixer(str(changes["app"]), level(changes["app_volume"]) if "app_volume" in changes else None,
+              bool(changes["app_muted"]) if "app_muted" in changes else None)
     if "brightness" in changes:
         brightness(level(changes["brightness"]))
     return read()
