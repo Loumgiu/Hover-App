@@ -27,8 +27,8 @@ def is_local(request: Request) -> bool:
     return client in mine and (request.url.hostname or "") in mine | {"localhost"}
 
 
-def make_router(devices) -> APIRouter:
-    """devices : fonction qui renvoie le registre des téléphones."""
+def make_router(devices, diagnostic=None) -> APIRouter:
+    """devices : fonction qui renvoie le registre des téléphones. diagnostic : fonction asynchrone qui renvoie le rapport à copier."""
     r, cache = APIRouter(include_in_schema=False), {"at": -1e9, "ts": None, "net": "absent"}
 
     def guard(request: Request) -> None:
@@ -41,12 +41,14 @@ def make_router(devices) -> APIRouter:
         if time.monotonic() - cache["at"] > (30 if cache["net"] == "on" else 4):   # en cours d'installation : la fenêtre suit
             def ask():
                 cli = tailnet.find_cli()
+                days = tailnet.key_days_left(tailnet.read_status(cli, ttl=60)) if cli else None
                 try:
-                    return tailnet.get_ip(cli) if cli else None, tailnet.state(cli)
+                    return tailnet.get_ip(cli) if cli else None, tailnet.state(cli), days
                 except tailnet.TailscaleError:
-                    return None, tailnet.state(cli)
-            (cache["ts"], cache["net"]), cache["at"] = await asyncio.to_thread(ask), time.monotonic()
-        return {"lan": f"{tailnet.lan_ip()}:{port}", "ts": f"{cache['ts']}:{port}" if cache["ts"] else None, "net": cache["net"]}
+                    return None, tailnet.state(cli), days
+            (cache["ts"], cache["net"], cache["days"]), cache["at"] = await asyncio.to_thread(ask), time.monotonic()
+        return {"lan": f"{tailnet.lan_ip()}:{port}", "ts": f"{cache['ts']}:{port}" if cache["ts"] else None, "net": cache["net"],
+                "key_days": cache.get("days")}
 
     @r.get("/pc")
     async def page(request: Request):
@@ -74,6 +76,13 @@ def make_router(devices) -> APIRouter:
                 buf, kind="svg", xmldecl=False, svgns=True, border=2, dark="#0b2c35", light="#ffffff", omitsize=True)
             return buf.getvalue().decode()
         return {"code": code, "left": devices().pairing_left(), "qr": {"lan": qr(adr["lan"]), "ts": qr(adr["ts"]) if adr["ts"] else None}}
+
+    @r.get("/pc/diagnostic")
+    async def diag(request: Request):
+        guard(request)
+        if diagnostic is None:
+            raise HTTPException(status_code=404, detail="Diagnostic indisponible")
+        return {"text": await diagnostic()}
 
     @r.post("/pc/tailscale")
     async def tailscale(request: Request):

@@ -87,3 +87,76 @@ def test_api_size_valide_les_entrees():
     assert c.post("/api/windows/1/size", headers=h, json={"mode": "bizarre"}).status_code == 400
     assert c.post("/api/windows/1/size", headers=h, json={"mode": "fit", "w": 390}).status_code == 400
     assert c.post("/api/windows/123456789/size", headers=h, json={"mode": "screen"}).status_code == 404
+
+
+# ---- Fenêtres adaptées : sauvegarde sur disque ----
+def _fenetre(racine, titre):
+    import tkinter as tk
+    import win32gui
+    root = tk.Toplevel(racine)
+    root.title(titre)
+    root.geometry("500x400+150+150")
+    root.update()
+    hwnd = win32gui.GetParent(root.winfo_id())
+    return root, hwnd, win32gui
+
+
+def test_fenetre_remise_comme_avant_apres_un_plantage(tmp_path, monkeypatch, racine_tk):
+    from app import winapi
+    monkeypatch.setattr(winapi, "STATE_FILE", tmp_path / ".windows.json")
+    root, hwnd, g = _fenetre(racine_tk, "RD Test Plantage")
+    try:
+        avant = g.GetWindowRect(hwnd)
+        assert winapi.size_window(hwnd, "phone", 0.5)
+        root.update()
+        assert g.GetWindowRect(hwnd) != avant and (tmp_path / ".windows.json").exists()   # sur disque avant même de bouger
+        winapi._saved_places.clear(); winapi._modes.clear()                              # Hover plante : la mémoire est perdue
+        assert winapi.restore_saved_windows() == 1
+        root.update()
+        assert g.GetWindowRect(hwnd) == avant and not (tmp_path / ".windows.json").exists()
+    finally:
+        root.destroy()
+
+
+def test_une_autre_fenetre_au_meme_numero_est_laissee_tranquille(tmp_path, monkeypatch, racine_tk):
+    import json
+    from app import winapi
+    monkeypatch.setattr(winapi, "STATE_FILE", tmp_path / ".windows.json")
+    root, hwnd, g = _fenetre(racine_tk, "RD Test Numero")
+    try:
+        winapi.size_window(hwnd, "phone", 0.5)
+        root.update()
+        apres = g.GetWindowRect(hwnd)
+        data = json.loads((tmp_path / ".windows.json").read_text())
+        data[str(hwnd)]["pid"] += 1                                                      # le numéro appartient maintenant à un autre programme
+        (tmp_path / ".windows.json").write_text(json.dumps(data))
+        winapi._saved_places.clear(); winapi._modes.clear()
+        assert winapi.restore_saved_windows() == 0
+        root.update()
+        assert g.GetWindowRect(hwnd) == apres
+    finally:
+        root.destroy()
+
+
+def test_fichier_d_etat_abime_ou_vide(tmp_path, monkeypatch):
+    from app import winapi
+    monkeypatch.setattr(winapi, "STATE_FILE", tmp_path / ".windows.json")
+    assert winapi.restore_saved_windows() == 0                                           # pas de fichier
+    for contenu in ("pas du json", "[]", '{"12": {"place": 5}}', '{"abc": {}}'):
+        (tmp_path / ".windows.json").write_text(contenu)
+        assert winapi.restore_saved_windows() == 0
+
+
+def test_restauration_normale_vide_le_fichier(tmp_path, monkeypatch, racine_tk):
+    from app import winapi
+    monkeypatch.setattr(winapi, "STATE_FILE", tmp_path / ".windows.json")
+    root, hwnd, g = _fenetre(racine_tk, "RD Test Normal")
+    try:
+        avant = g.GetWindowRect(hwnd)
+        winapi.size_window(hwnd, "screen", 0.5)
+        assert (tmp_path / ".windows.json").exists()
+        assert winapi.restore_window(hwnd)
+        root.update()
+        assert g.GetWindowRect(hwnd) == avant and not (tmp_path / ".windows.json").exists()
+    finally:
+        root.destroy()

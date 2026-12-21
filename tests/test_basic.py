@@ -1,3 +1,4 @@
+import json
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -85,7 +86,7 @@ def test_ws_recoit_geometrie_et_image():
     assert wins, "aucune fenêtre visible pour tester"
     with client.websocket_connect(f"/ws/{wins[0]['hwnd']}?token={TOKEN}&max_width=400") as ws:
         geo = ws.receive_json()
-        if geo["type"] == "input":   # un champ de saisie est actif sur le vrai bureau
+        while geo["type"] in ("hello", "input", "win", "cursor", "state"):   # annonces du serveur, ou un champ de saisie actif sur le vrai bureau
             geo = ws.receive_json()
         assert geo["type"] == "geometry" and geo["width"] <= 400
         assert ws.receive_bytes()[:2] == b"\xff\xd8"
@@ -149,3 +150,70 @@ def test_version_change_avec_l_interface(tmp_path, monkeypatch):
     t = (tmp_path / "skins.css").stat().st_mtime + 10
     os.utime(tmp_path / "skins.css", (t, t))
     assert main.ui_version() != avant
+
+
+def test_ws_envoie_les_mesures_et_repond_au_calage_d_horloge():
+    wins = [w for w in winapi.list_windows() if winapi.get_rect(w["hwnd"])]
+    assert wins, "aucune fenêtre visible pour tester"
+    with client.websocket_connect(f"/ws/{wins[0]['hwnd']}?token={TOKEN}&max_width=400&v=2") as ws:
+        ws.send_json({"t": "hello", "protocol": 3, "features": ["stats"]})
+        ws.send_json({"t": "ping", "c": 123.5})
+        stats, pong, n = None, None, 0
+        for _ in range(60):
+            m = ws.receive()
+            if m.get("bytes"):
+                n = int.from_bytes(m["bytes"][1:5], "big")
+                ws.send_json({"t": "ack", "n": n})
+                continue
+            msg = json.loads(m["text"])
+            if msg["type"] == "pong":
+                pong = msg
+                ws.send_json({"t": "clock", "off": 0, "rtt": 10})
+                ws.send_json({"t": "m", "f": [[n or 1, 1, 2, 3]]})
+                ws.send_json({"t": "m", "f": "n'importe quoi"})        # mal formé : sans effet
+                ws.send_json({"t": "clock"})
+            if msg["type"] == "stats":
+                stats = msg
+                break
+        assert pong and pong["c"] == 123.5 and isinstance(pong["s"], float)
+        assert stats and {"fps", "kbps", "capture", "encoder", "route"} <= stats.keys() and stats["route"]["kind"] in ("local", "wifi", "unknown")
+
+
+def test_ws_annonce_ses_capacites_et_n_envoie_les_mesures_qu_a_qui_les_comprend():
+    wins = [w for w in winapi.list_windows() if winapi.get_rect(w["hwnd"])]
+    with client.websocket_connect(f"/ws/{wins[0]['hwnd']}?token={TOKEN}&max_width=400&v=2") as ws:   # un ancien téléphone : aucune annonce de sa part
+        premier = ws.receive_json()
+        assert premier["type"] == "hello" and premier["protocol"] >= 3 and {"stats", "cursor_shape", "win_size", "state"} <= set(premier["features"])
+        import time as t
+        fin, vus = t.monotonic() + 2.4, set()
+        while t.monotonic() < fin:
+            ws.send_json({"t": "ping", "c": 1}); t.sleep(0.2)   # une fenêtre immobile n'envoie rien : le pong réveille la boucle
+            m = ws.receive()
+            if m.get("bytes"):
+                ws.send_json({"t": "ack", "n": int.from_bytes(m["bytes"][1:5], "big")})
+            elif m.get("text"):
+                vus.add(json.loads(m["text"])["type"])
+        assert "stats" not in vus
+
+
+def test_image_redemandee_par_nack_est_renvoyee_telle_quelle():
+    wins = [w for w in winapi.list_windows() if winapi.get_rect(w["hwnd"])]
+    with client.websocket_connect(f"/ws/{wins[0]['hwnd']}?token={TOKEN}&max_width=400&v=2") as ws:
+        premiere = None
+        for _ in range(200):
+            m = ws.receive()
+            if m.get("bytes"):
+                premiere = m["bytes"]
+                break
+        assert premiere, "aucune image reçue"
+        ws.send_json({"t": "nack", "n": [int.from_bytes(premiere[1:5], "big"), 999999]})   # une image connue, une inconnue
+        import time as t
+        fin = t.monotonic() + 3
+        while t.monotonic() < fin:
+            ws.send_json({"t": "ping", "c": 1})
+            m = ws.receive()
+            if m.get("bytes") == premiere:
+                return
+            if m.get("bytes"):
+                ws.send_json({"t": "ack", "n": int.from_bytes(m["bytes"][1:5], "big")})
+        raise AssertionError("l'image redemandée n'est pas revenue")

@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import json
 import platform
+import struct
 import time
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocket
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import audio, auth, browser, browser_routes, capture, catalog, categories, devices, display, icons, inputs, pc_routes, pin, thumbs, uia, video, winapi
+from . import audio, auth, browser, browser_routes, capture, catalog, categories, devices, diagnostic, display, icons, inputs, pc_routes, pin, rtc, tailnet, telemetry, thumbs, uia, video, winapi, pclevels, perf
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
@@ -18,9 +19,12 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 async def lifespan(_app):
     await asyncio.to_thread(display.restore)   # écran resté pivoté après un arrêt brutal : on le remet comme avant
     await asyncio.to_thread(audio.restore_pc)   # son du PC resté coupé après un arrêt brutal : on le remet
+    if n := await asyncio.to_thread(winapi.restore_saved_windows):   # fenêtres restées au format du téléphone : on les remet
+        print(f"[fenêtres] {n} fenêtre(s) remise(s) comme avant", flush=True)
     display.start_emergency_hotkey()
     yield
     await asyncio.to_thread(display.restore)
+    await asyncio.to_thread(winapi.restore_saved_windows)
     await asyncio.to_thread(audio.BUS.shutdown)
     await _app.state.browser.shutdown()   # ferme proprement Edge à l'arrêt du serveur
 
@@ -30,6 +34,7 @@ app.state.browser = browser.BrowserManager()
 app.state.token = auth.load_token()
 app.state.pin = pin.PinGate()
 app.state.devices = devices.Devices()
+app.state.streams = {}   # flux en cours (pour le diagnostic de la fenêtre du PC)
 
 
 def token_ok(token: str | None) -> bool:
@@ -74,6 +79,21 @@ async def api_status(request: Request):
     return {"pin_required": app.state.pin.configured,
             "unlocked": access_ok(request.headers.get("x-token") or request.query_params.get("token"), request.headers.get("x-session")),
             "categories": categories.ORDER, "version": ui_version()}
+
+
+@app.post("/api/diagnostic")
+async def api_diagnostic(request: Request):
+    """Rapport anonymisé à copier : mesures du téléphone en cours, moteur vidéo, état de Tailscale."""
+    _require_token(request)
+    body = await _body(request)
+    cli = tailnet.find_cli()
+    status = await asyncio.to_thread(tailnet.read_status, cli)
+    host = request.client.host if request.client else ""
+    tail = {"state": await asyncio.to_thread(tailnet.state, cli), "days": tailnet.key_days_left(status), "net": tailnet.netcheck_cached(cli), **tailnet.route_kind(host, status)}
+    stats = body.get("stats") if isinstance(body.get("stats"), dict) else {}
+    app_info = body.get("app") if isinstance(body.get("app"), dict) else {}
+    text = await asyncio.to_thread(diagnostic.report, {k: str(v)[:40] for k, v in app_info.items()}, stats, tail)
+    return {"text": text}
 
 
 @app.post("/api/login")
@@ -271,6 +291,32 @@ async def api_size(hwnd: int, request: Request):
     return {"mode": mode, "rotated": display.is_rotated()}
 
 
+@app.get("/api/perf")
+async def api_perf(request: Request):
+    """Processeur, mémoire, carte graphique, disques et réseau du PC, à cet instant."""
+    _require_token(request)
+    return await asyncio.to_thread(perf.read)
+
+
+@app.get("/api/levels")
+async def api_levels(request: Request):
+    """Volume et luminosité actuels du PC."""
+    _require_token(request)
+    return await asyncio.to_thread(pclevels.read)
+
+
+@app.post("/api/levels")
+async def api_set_levels(request: Request):
+    """Règle le volume, la coupure du son ou la luminosité (corps : {"volume": 0..100, "muted": bool, "brightness": 0..100})."""
+    _require_token(request)
+    try:
+        body = await request.json()
+        changes = {k: body[k] for k in ("volume", "muted", "brightness") if k in body}
+        return await asyncio.to_thread(pclevels.apply, changes)
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(status_code=400, detail="Réglage invalide")
+
+
 @app.post("/api/display/rotate")
 async def api_rotate(request: Request):
     """Met en portrait l'écran du PC qui porte la fenêtre (corps : {"hwnd": ...}), pour les fenêtres trop larges pour le téléphone."""
@@ -358,6 +404,10 @@ def _handle_input(msg: dict, hwnd: int) -> None:
         inputs.type_text(str(msg.get("text", ""))[:2000])
 
 
+PROTOCOL = 3                                                   # version du dialogue PC / téléphone
+FEATURES = ["stats", "cursor_shape", "win_size", "state", "ts"]       # ce que ce serveur sait faire ; le téléphone annonce les siennes à son tour
+
+
 @app.websocket("/ws/{hwnd}")
 async def ws_stream(ws: WebSocket, hwnd: int,
                     token: str | None = Query(None),
@@ -366,7 +416,11 @@ async def ws_stream(ws: WebSocket, hwnd: int,
                     quality: int = Query(85, ge=20, le=95),
                     fps: int = Query(120, ge=5, le=240),
                     v: int = Query(1, ge=1, le=2),          # 2 : images numérotées, avec accusés de réception
-                    h264: bool = Query(False)):             # le téléphone sait lire la vidéo
+                    h264: bool = Query(False),              # le téléphone sait lire la vidéo
+                    regul: str = Query("auto"),
+                    av1: bool = Query(False),
+                    hevc: bool = Query(False),
+                    ts: bool = Query(False)):              # le téléphone sait lire l'AV1 et l'utilisateur le souhaite (expérimental)
     if not access_ok(token, session):
         await ws.close(code=4401)
         return
@@ -383,18 +437,39 @@ async def ws_stream(ws: WebSocket, hwnd: int,
         except RuntimeError:
             pass      # serveur en train de s'arrêter
 
-    stream = video.Stream(hwnd, emit, max_width, quality, fps, v2=v == 2, video=h264)
+    stream = video.Stream(hwnd, emit, max_width, quality, fps, v2=v == 2, video=h264, profile=regul, av1=av1, ts=ts, hevc=hevc)
+    if stream.regulator.level:
+        stream.apply_level(stream.regulator.level, "profil économie")
+    client = {"protocol": 1, "features": set()}   # un ancien téléphone n'annonce rien : on ne lui envoie que l'essentiel
+    app.state.streams[id(stream)] = stream
 
     async def send_json(data: dict):
         async with send_lock:
             await ws.send_json(data)
 
+    rtc_link = rtc.RtcLink()
+    sent_log = {}   # dernières images envoyées (numéro → octets) : le téléphone peut en redemander une perdue en UDP
+    ordered = {"barrier": 0}   # numéro de la dernière image passée par le WebSocket : tant que le téléphone ne l'a pas accusée, les suivantes y passent aussi (ordre conservé)
+
     async def sender():
+        await send_json({"type": "hello", "protocol": PROTOCOL, "features": FEATURES + (["udp"] if rtc.available() else [])})
         stream.start()
         while (item := await out.get()) is not None:
             if isinstance(item, dict):
                 await send_json(item)
                 continue
+            if isinstance(item, tuple):          # image redemandée : renvoyée par la liaison fiable
+                async with send_lock:
+                    await ws.send_bytes(item[1])
+                continue
+            if v == 2:
+                sent_log[struct.unpack(">I", item[1:5])[0]] = item
+                if len(sent_log) > 400:
+                    del sent_log[next(iter(sent_log))]
+            if v == 2 and item[0] != video.JPEG and stream.acked >= ordered["barrier"] and rtc_link.send(item):
+                continue                       # image vidéo légère : partie par UDP
+            if v == 2:
+                ordered["barrier"] = struct.unpack(">I", item[1:5])[0]
             async with send_lock:
                 await ws.send_bytes(item)
             if v == 1:
@@ -407,13 +482,34 @@ async def ws_stream(ws: WebSocket, hwnd: int,
                 msg = json.loads(raw)
                 if msg.get("t") == "ack":
                     stream.ack(msg.get("n", 0))
-                elif msg.get("t") == "ping":   # le téléphone vérifie que la liaison est vivante
-                    await send_json({"type": "pong"})
+                elif msg.get("t") == "ping":   # le téléphone vérifie que la liaison est vivante (et cale son horloge sur celle du PC)
+                    await send_json({"type": "pong", "c": msg.get("c"), "s": telemetry.now_ms()})
+                elif msg.get("t") == "hello":   # négociation : version du dialogue et fonctions comprises par le téléphone
+                    client["protocol"] = int(msg.get("protocol", 1))
+                    client["features"] = {str(f)[:30] for f in list(msg.get("features", []))[:20]}
+                elif msg.get("t") == "clock":
+                    stream.telemetry.clock.update(msg["off"], msg["rtt"])
+                elif msg.get("t") == "m":      # images affichées : réception, décodage, affichage
+                    stream.telemetry.frames_shown(msg["f"][:300])
                 elif msg.get("t") == "keyframe":   # le décodeur du téléphone a perdu le fil
                     stream.key()
+                elif msg.get("t") == "nack":      # images perdues en UDP : on les renvoie par le WebSocket
+                    for n in [int(x) for x in list(msg.get("n", []))[:24]]:
+                        if n in sent_log:
+                            out.put_nowait(("resend", sent_log[n]))
+                elif msg.get("t") == "rtc" and msg.get("stop"):   # le téléphone abandonne l'UDP : tout repasse par le WebSocket
+                    await rtc_link.close()
+                elif msg.get("t") == "rtc" and rtc.available() and isinstance(msg.get("sdp"), str):   # le téléphone propose une liaison UDP
+                    try:
+                        await send_json({"type": "rtc", "sdp": await asyncio.wait_for(rtc_link.answer(msg["sdp"]), 8)})
+                    except Exception as e:
+                        log.info("[udp] liaison impossible (%s)", e)
+                        await send_json({"type": "rtc", "error": True})
+                elif msg.get("t") == "view":       # largeur réelle d'affichage (en pixels de l'écran du téléphone) : l'image est préparée à cette taille, sans ré-échantillonnage flou
+                    stream.set_view(int(msg["w"]))
                 else:
                     await asyncio.to_thread(_handle_input, msg, hwnd)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, KeyError, AttributeError):
                 continue  # message mal formé : ignoré
 
     async def watch_input():
@@ -426,16 +522,28 @@ async def ws_stream(ws: WebSocket, hwnd: int,
                 await send_json({"type": "input", "on": on})
             await asyncio.sleep(0.35)
 
+    async def stats():
+        """Une fois par seconde : les mesures du flux, pour le tableau de supervision du téléphone."""
+        host = ws.client.host if ws.client else ""
+        while True:
+            await asyncio.sleep(1)
+            if "stats" not in client["features"]:
+                continue
+            route = tailnet.route_kind(host, await asyncio.to_thread(tailnet.read_status, tailnet.find_cli()) if host.startswith("100.") else None)
+            await send_json({"type": "stats", **stream.telemetry.snapshot(), **stream.info(), "route": route, "udp": rtc_link.info()})
+
     tasks = [asyncio.create_task(sender()), asyncio.create_task(receiver()), asyncio.create_task(watch_input()),
-             asyncio.create_task(revoked(ws, token))]
+             asyncio.create_task(revoked(ws, token)), asyncio.create_task(stats())]
     try:
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     except WebSocketDisconnect:
         pass
     finally:
+        app.state.streams.pop(id(stream), None)
         stream.close()
         for t in tasks:
             t.cancel()
+        await rtc_link.close()
         try:
             await ws.close()
         except Exception:
@@ -485,7 +593,17 @@ app.include_router(browser_routes.make_router(
     require_token=_require_token,
     ws_allowed=access_ok,
     get_manager=lambda: app.state.browser))
-app.include_router(pc_routes.make_router(lambda: app.state.devices))
+async def pc_diagnostic() -> str:
+    """Diagnostic demandé depuis la fenêtre du PC : on prend le flux le plus récent, s'il y en a un."""
+    cli = tailnet.find_cli()
+    status = await asyncio.to_thread(tailnet.read_status, cli)
+    stream = next(reversed(app.state.streams.values()), None)
+    stats = {**stream.telemetry.snapshot(), **stream.info()} if stream else {}
+    tail = {"state": await asyncio.to_thread(tailnet.state, cli), "days": tailnet.key_days_left(status), "kind": "local", "net": tailnet.netcheck_cached(cli)}
+    return await asyncio.to_thread(diagnostic.report, {}, stats, tail)
+
+
+app.include_router(pc_routes.make_router(lambda: app.state.devices, pc_diagnostic))
 
 
 @app.get("/")

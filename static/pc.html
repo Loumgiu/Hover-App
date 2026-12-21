@@ -21,13 +21,14 @@ button { font: 600 16px/22px Figtree, sans-serif; color: inherit; border: 0; bor
 #done { background: #74d9b4; color: #06281d; border-radius: 16px; padding: 14px 18px; font-weight: 600; }
 .dev { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #285863; } .dev div { flex: 1; min-width: 0; } .dev b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dev button { color: #ffb9a8; padding: 10px 15px; } .dev button.sure { background: #ff6a4d; color: #35100a; }
 .opt { display: flex; gap: 16px; align-items: center; justify-content: space-between; border-top: 1px solid #285863; padding-top: 18px; } .opt button { flex: none; }
-#err { color: #ffb9a8; }
+#err { color: #ffb9a8; } #legWarn { background: #ffb9a8; color: #3a0f06; border-radius: 16px; padding: 14px 18px; }
 #far { border-top: 1px solid #285863; padding-top: 18px; display: flex; flex-direction: column; gap: 14px; } #far h2 { margin: 0; } #far a, #far button { align-self: flex-start; display: inline-block; text-decoration: none; font-weight: 600; color: #35100a; background: #ff6a4d; border-radius: 14px; padding: 11px 20px; }
 #far ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; } #far li { display: flex; gap: 16px; align-items: center; justify-content: space-between; } #far img { width: 112px; height: 112px; border-radius: 8px; flex: none; } #far summary { cursor: pointer; font-weight: 600; min-height: 32px; } #far details li { margin-top: 10px; }
 </style></head><body><main>
 <header><h1>h<i>o</i>ver</h1><span id="st" class="mu">Actif</span></header>
 <p id="err" role="alert" hidden></p>
 <p id="done" role="status" hidden></p>
+<p id="legWarn" role="alert" hidden><b>Ancien accès par lien activé.</b> Toute personne qui a ce lien entre sans téléphone associé. Désactive-le tout en bas de cette page.</p>
 <button class="go" id="start">Associer un téléphone</button>
 <section id="pair" hidden>
   <h2 style="margin:0">Scanne avec ton téléphone</h2>
@@ -37,10 +38,21 @@ button { font: 600 16px/22px Figtree, sans-serif; color: inherit; border: 0; bor
   <p id="code"></p>
   <button id="cancel">Annuler</button>
 </section>
+<section id="keyWarn" hidden><h2>La clé Tailscale de ce PC va expirer</h2><p class="mu" id="keyTxt"></p>
+  <div class="steps" style="display:grid; gap:10px; margin-top:12px">
+    <div class="step"><svg viewBox="0 0 220 64" role="img" aria-label="Page Machines de Tailscale"><rect x="1" y="1" width="218" height="62" rx="8" fill="#10151f" stroke="#3b4660"/><rect x="10" y="10" width="200" height="12" rx="6" fill="#26304a"/><text x="18" y="19.5" font-size="8" fill="#9fb0d0">login.tailscale.com/admin/machines</text><rect x="10" y="30" width="200" height="24" rx="5" fill="#1a2233"/><circle cx="24" cy="42" r="5" fill="#4ade80"/><text x="36" y="45" font-size="9" fill="#e6ecf8">Ce PC</text></svg>
+      <p><b>1.</b> Ouvre <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noreferrer" style="color:#fff">la page « Machines » de Tailscale</a> et connecte-toi avec ton compte.</p></div>
+    <div class="step"><svg viewBox="0 0 220 64" role="img" aria-label="Les trois points sur la ligne du PC"><rect x="1" y="1" width="218" height="62" rx="8" fill="#10151f" stroke="#3b4660"/><rect x="10" y="20" width="200" height="24" rx="5" fill="#1a2233"/><circle cx="24" cy="32" r="5" fill="#4ade80"/><text x="36" y="35" font-size="9" fill="#e6ecf8">Ce PC</text><circle cx="190" cy="32" r="11" fill="none" stroke="#ffd166" stroke-width="2"/><circle cx="184" cy="32" r="1.8" fill="#e6ecf8"/><circle cx="190" cy="32" r="1.8" fill="#e6ecf8"/><circle cx="196" cy="32" r="1.8" fill="#e6ecf8"/></svg>
+      <p><b>2.</b> Sur la ligne de ce PC, clique sur les trois points « … » à droite.</p></div>
+    <div class="step"><svg viewBox="0 0 220 64" role="img" aria-label="Choisir Disable key expiry"><rect x="1" y="1" width="218" height="62" rx="8" fill="#10151f" stroke="#3b4660"/><rect x="50" y="8" width="160" height="48" rx="6" fill="#1a2233" stroke="#3b4660"/><text x="60" y="22" font-size="9" fill="#9fb0d0">Edit route settings…</text><rect x="54" y="28" width="152" height="16" rx="4" fill="none" stroke="#ffd166" stroke-width="2"/><text x="60" y="39" font-size="9" fill="#e6ecf8">Disable key expiry</text><text x="60" y="53" font-size="9" fill="#9fb0d0">Remove machine…</text></svg>
+      <p><b>3.</b> Choisis « Disable key expiry » (désactiver l'expiration de la clé). Fini : ce PC ne sera plus coupé tous les 180 jours.</p></div>
+  </div>
+  <style>.step{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center}.step svg{width:150px;height:auto}.step p{margin:0;font-size:13px;color:#b7c2d9}@media(max-width:520px){.step{grid-template-columns:1fr}.step svg{width:100%}}</style></section>
 <section><h2>Téléphones associés</h2><div id="list"></div></section>
 <section id="far" hidden><h2>Hors de chez toi, en 4G ou 5G</h2><p id="farTxt" class="mu"></p>
   <a id="farGet" href="https://tailscale.com/download/windows" target="_blank" rel="noreferrer" hidden>Installer Tailscale</a><button id="farOpen" hidden>Ouvrir Tailscale</button>
   <details id="farPhone" hidden><summary>Préparer le téléphone</summary><ol><li><span>1. Scanne pour installer Tailscale, puis connecte-toi avec <b>le même compte</b> que sur ce PC.</span><img src="/pc/store.svg" alt="QR code : Tailscale sur le Play Store"></li><li><span>2. Associe ensuite le téléphone ici. S'il l'était déjà avant Tailscale, associe-le de nouveau : il apprendra l'adresse à utiliser partout.</span></li></ol></details></section>
+<section class="opt"><div><b>Diagnostic</b><br><small class="mu" id="diagTxt">Un rapport anonyme (sans mot de passe ni adresse) à coller pour comprendre un souci de fluidité.</small></div><button id="diag">Copier</button></section>
 <section class="opt"><div><b>Ancien accès par lien</b><br><small class="mu" id="legTxt"></small></div><button id="leg"></button></section>
 </main><script>
 const $ = id => document.getElementById(id); let net = 'lan', qr = null, last = null, legacy = true, known = null, sure = null, armed = 0;
@@ -72,8 +84,11 @@ function draw(s) {
     }
     if (!s.devices.length) { const p = document.createElement('p'); p.className = 'mu'; p.textContent = 'Aucun pour l\'instant.'; $('list').append(p); }
   }
+  const kd = s.key_days; $('keyWarn').hidden = !(kd !== null && kd !== undefined && kd <= 30);
+  if (!$('keyWarn').hidden) $('keyTxt').textContent = kd < 0 ? 'La clé a expiré : ton téléphone ne peut plus joindre ce PC en dehors du Wi-Fi.' : `Dans ${kd} jour${kd > 1 ? 's' : ''}, ton téléphone ne pourra plus joindre ce PC par Tailscale. Tu peux l'éviter en trois étapes, avec les images ci-dessous :`;
   $('far').hidden = false; $('farGet').hidden = s.net !== 'absent'; $('farOpen').hidden = s.net !== 'off'; $('farPhone').hidden = s.net !== 'on';
   $('farTxt').textContent = { absent: "Pour l'instant, Hover marche seulement sur le même Wi-Fi que ce PC. Tailscale, gratuit pour un usage personnel, relie ton téléphone à ce PC où que tu sois.", off: "Tailscale est installé, mais ce PC n'y est pas connecté. Ouvre-le et connecte-toi, ou crée un compte. Son icône est près de l'horloge.", on: 'Ce PC est prêt. Le téléphone a aussi besoin de Tailscale.' }[s.net] || '';
+  $('legWarn').hidden = !legacy;
   $('leg').textContent = legacy ? 'Désactiver' : 'Réactiver';
   $('legTxt').textContent = legacy ? 'Actif : le lien avec jeton marche encore. Désactive-le quand ton téléphone est associé.' : 'Désactivé : seuls les téléphones associés peuvent entrer.';
 }
@@ -82,6 +97,7 @@ $('start').onclick = async () => { fail(); $('done').hidden = true; try { qr = a
 $('cancel').onclick = async () => { qr = null; try { await call('cancel', 'POST'); } catch (e) {} tick(); };
 $('farOpen').onclick = async () => { try { await call('tailscale', 'POST'); fail(); } catch (e) { fail(e); } };
 $('net').onclick = e => { const b = e.target.closest('button'); if (b) { net = b.dataset.n; drawQr(); } };
+$('diag').onclick = async () => { try { const t = (await call('diagnostic')).text; await navigator.clipboard.writeText(t); $('diagTxt').textContent = 'Copié : colle-le dans un message.'; fail(); } catch (e) { fail(e); } };
 $('leg').onclick = async () => { try { await call('legacy', 'POST', { on: !legacy }); fail(); } catch (e) { fail(e); } tick(); };
 tick(); setInterval(tick, 1500);
 </script></body></html>

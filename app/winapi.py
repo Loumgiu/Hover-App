@@ -1,9 +1,11 @@
 """Fenêtres Windows : liste, focus, rectangle réel."""
 import ctypes
+import json
 import os
 import time
 from ctypes import wintypes
 from dataclasses import dataclass
+from pathlib import Path
 
 import win32con
 import win32gui
@@ -103,12 +105,19 @@ def list_windows() -> list[dict]:
     return result
 
 
+DESKTOP = 0   # « fenêtre » 0 : le bureau entier de l'écran principal
+
+
 def window_exists(hwnd: int) -> bool:
+    if hwnd == DESKTOP:
+        return True
     return bool(win32gui.IsWindow(hwnd)) and win32gui.IsWindowVisible(hwnd) != 0
 
 
 def get_rect(hwnd: int) -> Rect | None:
     """Rectangle visible de la fenêtre (sans les bordures invisibles de Windows 10/11)."""
+    if hwnd == DESKTOP:
+        return Rect(0, 0, _user32.GetSystemMetrics(0), _user32.GetSystemMetrics(1))   # écran principal
     if not window_exists(hwnd) or win32gui.IsIconic(hwnd):
         return None
     r = wintypes.RECT()
@@ -125,6 +134,8 @@ def get_rect(hwnd: int) -> Rect | None:
 
 def focus_window(hwnd: int) -> bool:
     """Restaure et met la fenêtre au premier plan. Renvoie True si elle l'est ensuite."""
+    if hwnd == DESKTOP:
+        return True
     if not window_exists(hwnd):
         return False
     if win32gui.IsIconic(hwnd):
@@ -168,17 +179,122 @@ def set_order(hwnds: list[int]) -> None:
             continue   # fenêtre fermée entre-temps, ou programme lancé en administrateur : Windows refuse
 
 
+def session_locked() -> bool:
+    """Vrai si Windows est verrouillé (écran de connexion) : plus rien n'est capturable ni commandable."""
+    desk = _user32.OpenInputDesktop(0, False, 0x0100)   # DESKTOP_SWITCHDESKTOP : refusé quand le bureau actif est celui du verrouillage
+    if not desk:
+        return True
+    _user32.CloseDesktop(desk)
+    return False
+
+
+_self_admin: bool | None = None
+
+
+def _elevated(process_handle) -> bool:
+    import win32security
+    token = win32security.OpenProcessToken(process_handle, win32con.TOKEN_QUERY)
+    return bool(win32security.GetTokenInformation(token, win32security.TokenElevation))
+
+
+def blocks_input(hwnd: int) -> bool:
+    """Vrai si la fenêtre appartient à un programme lancé en administrateur alors que Hover ne l'est pas :
+    Windows ignore alors les clics et les frappes simulés (protection de Windows, pas un défaut de Hover)."""
+    global _self_admin
+    if hwnd == DESKTOP:
+        return False   # le bureau entier n'est pas « un programme » : les autres fenêtres restent commandables
+    import win32api
+    import win32process as wp
+    try:
+        if _self_admin is None:
+            _self_admin = _elevated(win32api.GetCurrentProcess())
+        if _self_admin:
+            return False
+        h = win32api.OpenProcess(0x1000, False, wp.GetWindowThreadProcessId(hwnd)[1])   # PROCESS_QUERY_LIMITED_INFORMATION
+        try:
+            return _elevated(h)
+        finally:
+            win32api.CloseHandle(h)
+    except Exception as e:   # accès refusé à son jeton : c'est justement le signe d'un programme plus privilégié
+        return getattr(e, "winerror", None) == 5
+
+
+_SHAPES: dict | None = None
+
+
+def cursor_shape() -> str:
+    """Forme du pointeur de Windows en ce moment : « arrow », « ibeam », « hand », « wait », « sizewe », « sizens », « sizenwse »,
+    « sizenesw », « sizeall », « cross », « no », ou « hidden » s'il est caché. Un pointeur inconnu (propre à une application) vaut « arrow »."""
+    global _SHAPES
+    if _SHAPES is None:
+        ids = {"arrow": 32512, "ibeam": 32513, "wait": 32514, "cross": 32515, "sizenwse": 32642, "sizenesw": 32643, "sizewe": 32644,
+               "sizens": 32645, "sizeall": 32646, "no": 32648, "hand": 32649, "wait2": 32650}
+        _SHAPES = {win32gui.LoadCursor(0, i): name.rstrip("2") for name, i in ids.items()}
+    try:
+        flags, handle, _ = win32gui.GetCursorInfo()
+    except win32gui.error:
+        return "arrow"
+    return _SHAPES.get(handle, "arrow") if flags & 1 else "hidden"
+
+
 def cursor_pos() -> tuple[int, int]:
     return win32gui.GetCursorPos()
 
 
 def is_foreground(hwnd: int) -> bool:
-    return win32gui.GetForegroundWindow() == hwnd
+    return hwnd == DESKTOP or win32gui.GetForegroundWindow() == hwnd
 
 
 # ---- Adapter une fenêtre à la forme du téléphone ----
 _saved_places: dict[int, tuple] = {}   # hwnd -> position d'origine (GetWindowPlacement), pour la remettre comme avant
 MIN_FIT_WIDTH = 380
+STATE_FILE = Path(__file__).resolve().parent.parent / ".windows.json"   # même chose sur disque : survit à un plantage de Hover
+
+
+def _identity(hwnd: int) -> dict:
+    """De quoi reconnaître la même fenêtre plus tard (le numéro de fenêtre peut être réattribué à une autre)."""
+    try:
+        return {"pid": win32process.GetWindowThreadProcessId(hwnd)[1], "cls": win32gui.GetClassName(hwnd)}
+    except win32gui.error:
+        return {}
+
+
+def _save_state() -> None:
+    data = {str(h): {"place": p, **_identity(h)} for h, p in _saved_places.items() if window_exists(h)}
+    try:
+        if not data:
+            STATE_FILE.unlink(missing_ok=True)
+            return
+        tmp = STATE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(tmp, STATE_FILE)   # jamais un fichier à moitié écrit
+    except OSError:
+        pass
+
+
+def restore_saved_windows() -> int:
+    """Remet comme avant les fenêtres restées au format du téléphone (plantage, arrêt brutal, mise à jour). Renvoie leur nombre."""
+    try:
+        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    done = 0
+    for key, item in (data.items() if isinstance(data, dict) else ()):
+        try:
+            hwnd, place = int(key), item["place"]
+            if window_exists(hwnd) and _identity(hwnd) == {"pid": item.get("pid"), "cls": item.get("cls")}:   # la même fenêtre, pas une autre
+                flags, show, pmin, pmax, normal = place
+                if win32gui.IsIconic(hwnd) and show == win32con.SW_SHOWMAXIMIZED:
+                    flags |= win32con.WPF_RESTORETOMAXIMIZED
+                    show = win32con.SW_SHOWMINIMIZED
+                win32gui.SetWindowPlacement(hwnd, (flags, show, tuple(pmin), tuple(pmax), tuple(normal)))
+                done += 1
+        except (KeyError, TypeError, ValueError, win32gui.error):
+            continue
+    _saved_places.clear()
+    _modes.clear()
+    STATE_FILE.unlink(missing_ok=True)
+    return done
 
 
 def work_area(hwnd: int) -> tuple[int, int, int, int]:
@@ -238,6 +354,7 @@ def size_window(hwnd: int, mode: str, aspect: float = 0.5) -> bool:
         _modes.pop(old_hwnd, None)
     if hwnd not in _saved_places:
         _saved_places[hwnd] = win32gui.GetWindowPlacement(hwnd)
+        _save_state()   # sur disque avant de toucher à la fenêtre : si Hover plante maintenant, on saura la remettre
     if win32gui.IsIconic(hwnd) or win32gui.GetWindowPlacement(hwnd)[1] == win32con.SW_SHOWMAXIMIZED:
         win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
     left, top, aw, ah = work_area(hwnd)
@@ -263,6 +380,7 @@ def restore_window(hwnd: int) -> bool:
     """Remet la fenêtre comme elle était avant « Adapter » (taille, position, agrandie ou non)."""
     place = _saved_places.pop(hwnd, None)
     _modes.pop(hwnd, None)
+    _save_state()
     if place is None or not window_exists(hwnd):
         return False
     if win32gui.IsIconic(hwnd):   # réduite par l'utilisateur : elle reste réduite, mais retrouvera sa taille d'origine en revenant

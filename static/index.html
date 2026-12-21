@@ -56,7 +56,7 @@
   #lockFoot { margin-top: auto; text-align: center; color: var(--muted); font-size: 12.5px; padding: 8px; }
 
   /* App Switcher */
-  #home, #settings { padding: max(14px, env(safe-area-inset-top)) 16px 96px; }
+  #home, #settings, #perf { padding: max(14px, env(safe-area-inset-top)) 16px 96px; }
   #head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   #pc { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; }
   #pc::before { content: '● '; color: var(--ok); font-size: 10px; vertical-align: 1px; }
@@ -107,7 +107,7 @@
   #tabs button.on { color: var(--accent); font-weight: 600; }
   #tabs button.off { opacity: .45; }
   /* Paramètres */
-  #settings h2 { margin: 0 0 14px; font-size: 22px; }
+  #settings h2, #perf h2 { margin: 0 0 14px; font-size: 22px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 12px; }
   .card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
   .seg { display: flex; background: var(--bg); border-radius: 12px; padding: 3px; gap: 3px; }
@@ -126,14 +126,19 @@
   #bar { display: flex; gap: 8px; padding: 8px; align-items: center; }
   #bar span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #stage { flex: 1; overflow: auto; display: flex; background: #000; overscroll-behavior: contain; touch-action: none; position: relative; }
+  #hq { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; pointer-events: none; }   /* image fixe agrandie en haute qualité, à la résolution de l'écran */
   #wrap { position: relative; margin: auto; flex: none; }   /* centrée quand elle tient, défilable quand elle est zoomée */
   canvas { display: block; width: 100%; height: auto; touch-action: none; background: #000; }
   #cursor { position: absolute; width: 18px; height: 24px; pointer-events: none; display: none; transform: translate(-2px, -2px);
             background: #fff; clip-path: polygon(0 0, 0 85%, 28% 66%, 48% 100%, 66% 92%, 47% 60%, 85% 60%); filter: drop-shadow(0 0 2px #000); }
-  #pad { display: none; height: 36dvh; gap: 8px; padding: 0 8px 8px; grid-template-columns: 1fr 56px; grid-template-rows: 1fr 52px; }
+  #cursor.sh { width: 24px; height: 24px; clip-path: none; filter: none; background: var(--img) center / contain no-repeat;
+               transform: translate(calc(var(--hx) * -1px), calc(var(--hy) * -1px)) rotate(var(--rot, 0deg)); transform-origin: calc(var(--hx) * 1px) calc(var(--hy) * 1px); }
+  #cursor.sh.spin { animation: spinCursor .9s linear infinite; }
+  @keyframes spinCursor { to { transform: translate(calc(var(--hx) * -1px), calc(var(--hy) * -1px)) rotate(360deg); } }
+  #pad { display: none; height: 44dvh; gap: 8px; padding: 0 8px 8px; grid-template-columns: 1fr 56px; grid-template-rows: 1fr 52px; }
   #view.pad #pad { display: grid; }
   #padArea, #scrollStrip { touch-action: none; border: 1px solid var(--line); border-radius: 14px; background: var(--field); user-select: none; position: relative; }
-  #padArea::after { content: 'Pavé tactile'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--pad-hint); pointer-events: none; }
+  #padArea::after { content: 'Glisse : bouger\A Tape : clic · 2 doigts : défiler\A Tape puis glisse : sélectionner\A Appui long : clic droit'; white-space: pre; text-align: center; font-size: 13px; line-height: 1.7; position: absolute; inset: 0; display: grid; place-items: center; color: var(--pad-hint); pointer-events: none; }
   #scrollStrip::after { content: '⇅'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--pad-hint); pointer-events: none; }
   #padBtns { grid-column: 1 / 3; display: flex; gap: 8px; }
   #padBtns button { flex: 1; }
@@ -168,6 +173,12 @@
   #wSize.on, #fsSize.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
   #fsMenu button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
   #view.full.menu.keysOn #keys { display: flex; position: fixed; left: 0; right: 0; bottom: 72px; z-index: 20; background: var(--overlay); }
+  #banner { position: fixed; left: 12px; right: 12px; top: max(10px, env(safe-area-inset-top)); z-index: 46; padding: 10px 14px; border-radius: 14px; background: #fff4e5; color: #8a3b00;
+            font-size: 14px; line-height: 1.35; text-align: center; box-shadow: var(--shadow); display: none; pointer-events: none; }
+  #banner.on { display: block; }
+  #hud { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; z-index: 45; padding: 6px 9px; border-radius: 9px; background: rgba(0,0,0,.68); color: #b7f0d8;
+         font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre; pointer-events: none; display: none; }
+  #hud.on { display: block; }
   #toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 70; max-width: 88vw; padding: 10px 16px;
            border-radius: 14px; background: #101828e6; color: #fff; font-size: 14px; display: none; text-align: center; pointer-events: none; }
   #fab.snd { box-shadow: 0 0 0 3px var(--ok); }
@@ -179,6 +190,20 @@
   #tabBox .approw.cur { border: 2px solid var(--accent); }
   #tabBox small.live { color: var(--ok); }
   /* Choix du format de la fenêtre du PC */
+  #deskBtn { display: flex; align-items: center; gap: 14px; text-align: left; margin: 4px 16px 10px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+  #deskBtn span { display: flex; flex-direction: column; } #deskBtn small { font-size: 12px; opacity: .8; }
+  #view.desk #wSize, #view.desk #fsSize { display: none; }
+  #pcSheet { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(16,24,40,.45); align-items: flex-end; }
+  #pcSheet.open { display: flex; }
+  .sheetBox { width: 100%; max-height: 92dvh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 16px 14px max(16px, env(safe-area-inset-bottom)); }
+  .sheetBox h3 { margin: 0 0 8px; font-size: 17px; } .sheetBox p { font-size: 13px; color: var(--muted); } .sheetBox .reset { width: 100%; margin-top: 8px; }
+  .lvl { display: block; margin: 10px 0; } .lvl span { display: flex; justify-content: space-between; font-size: 14px; } .lvl em { font-style: normal; color: var(--muted); }
+  .lvl input { width: 100%; height: 36px; accent-color: var(--accent); }
+  .perf.card { margin-bottom: 12px; } #perfNote:empty { display: none; }
+  .perf .pfHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .perf .pfHead h3 { margin: 0; } .perf .pfHead b { font-size: 20px; white-space: nowrap; }
+  .perf canvas { display: block; width: 100%; height: 72px; margin: 8px 0 6px; background: transparent; } .perf small { display: block; font-size: 12px; color: var(--muted); }
+  .pfBar { height: 10px; border-radius: 6px; background: var(--field); margin: 10px 0 8px; overflow: hidden; } .pfBar i { display: block; height: 100%; background: var(--accent); }
+  #perfNote { font-size: 12px; color: var(--muted); text-align: center; padding: 8px 16px; }
   #sizeSheet { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(16,24,40,.45); align-items: flex-end; }
   #sizeSheet.open { display: flex; }
   #sizeBox { width: 100%; max-height: 92dvh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 16px 14px max(16px, env(safe-area-inset-bottom)); }
@@ -195,7 +220,7 @@
   .szOpt.on { background: var(--accent-soft); border-color: var(--accent); }
   #sizeBox .reset { width: 100%; margin-top: 10px; }
   /* Éléments réservés aux styles de static/skins.css : invisibles en Classique */
-  html:not([data-sk]) :is(#skinHome, #scrim, #btnSet, #setBack, #fsMenu svg, #fsMenu .st, #fsClose, #deckLcd, #deckVol) { display: none; }
+  html:not([data-sk]) :is(#skinHome, #scrim, #btnSet, #btnPerf, #setBack, #perfBack, #fsMenu svg, #fsMenu .st, #fsClose, #deckLcd, #deckVol) { display: none; }
   .wm i { font-style: normal; }
   #fab svg { display: block; margin: auto; } #fab .x { display: none; }
 </style>
@@ -222,8 +247,10 @@
     <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6.2 1.9L10.5 19z"/></svg></div><div><b class="wm">H<i>o</i>ver</b><span id="pc">Connexion…</span></div></div>
     <button class="icon" id="btnPcs" hidden onclick="disconnect()" aria-label="Se déconnecter et changer de PC"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h9"/></svg><span>Quitter</span></button>
     <button class="icon" id="btnRef" onclick="refresh(true)" aria-label="Actualiser">⟳</button>
+    <button class="icon" id="btnPerf" onclick="openPerf()" aria-label="Performances du PC"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
     <button class="icon" id="btnSet" onclick="goTab('settings')" aria-label="Réglages"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span>Réglages</span></button>
   </div>
+  <button id="deskBtn" onclick="openDesktop()"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg><span><b>Bureau du PC</b><small>Tout l'écran, comme devant l'ordinateur</small></span></button>
   <div class="seg" id="homeSeg"><button id="segRun" class="on" onclick="setHomeTab('run')">En cours</button><button id="segApps" onclick="setHomeTab('apps')">Applications</button></div>
   <input id="search" type="search" placeholder="Rechercher une fenêtre…" autocomplete="off">
   <div id="msg"></div>
@@ -239,6 +266,12 @@
   <div id="appsView" style="display:none"><div id="appList"></div><div id="appsEmpty" class="empty-note" style="display:none"></div></div>
 </div>
 
+<div id="perf" class="screen">
+  <h2><button id="perfBack" onclick="goTab('home')" aria-label="Retour à l'accueil">‹</button>Performances</h2>
+  <div id="perfCards"></div>
+  <div id="perfNote"></div>
+</div>
+
 <div id="settings" class="screen">
   <h2><button id="setBack" onclick="goTab('home')" aria-label="Retour à l'accueil">‹</button>Paramètres</h2>
   <div class="card"><h3>Style de l'application</h3><div id="skinPick"></div></div>
@@ -251,7 +284,32 @@
   </div>
   <div class="card"><h3>Qualité de l'image</h3>
     <div class="seg"><button id="iqFluide" onclick="setImgQuality('fluide')">Fluide</button><button id="iqNette" onclick="setImgQuality('nette')">Nette</button></div>
+    <div class="seg" style="margin-top:8px"><button id="hqOff" onclick="setHq(false)">Texte normal</button><button id="hqOn" onclick="setHq(true)">Texte renforcé</button></div>
+    <div class="row"><span style="font-size:12px">« Renforcé » agrandit l'image fixe avec un meilleur filtre et affine les contours quand la fenêtre du PC est plus petite que ton écran (c'est presque toujours le cas en portrait). Sans effet sur la vidéo en mouvement.</span></div>
     <div class="row"><span style="font-size:12px">« Nette » rend le texte plus lisible (plus de données) ; « Fluide » envoie une image plus petite, pour un Wi-Fi faible. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div>
+  </div>
+  <div class="card"><h3>Réseau</h3>
+    <div class="seg"><button id="rgAuto" onclick="setRegul('auto')">Auto</button><button id="rgEco" onclick="setRegul('eco')">Économie</button><button id="rgMax" onclick="setRegul('max')">Qualité max</button></div>
+    <div class="seg" style="margin-top:8px"><button id="smOff" onclick="setSmooth(false)">Lecture directe</button><button id="smOn" onclick="setSmooth(true)">Lecture lissée</button></div>
+    <div class="row"><span style="font-size:12px">Lissée : une vidéo (YouTube…) s'affiche à cadence régulière, au prix de 10 à 40 ms de retard. Directe : le moins de retard possible, mais les à-coups du réseau se voient.</span></div>
+    <div id="udpBox" style="display:none"><div class="seg" style="margin-top:8px"><button id="udpOff" onclick="setUdp(false)">Liaison standard</button><button id="udpOn" onclick="setUdp(true)">Liaison UDP (expérimental)</button></div>
+      <div class="row"><span style="font-size:12px">UDP envoie la vidéo sans attendre les paquets perdus : moins d'à-coups en 4G ou sur un Wi-Fi faible. Si la liaison UDP ne s'ouvre pas, ou si l'image se dégrade, Hover reste sur la liaison standard. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div></div>
+    <div id="hevcBox" style="display:none"><div class="seg" style="margin-top:8px"><button id="hevcOff" onclick="setHevc(false)">Vidéo H.264</button><button id="hevcOn" onclick="setHevc(true)">Vidéo H.265 (expérimental)</button></div>
+      <div class="row"><span style="font-size:12px">H.265 est le format de Parsec : environ un tiers de données en moins pour la même image, et un décodage rapide sur la puce du téléphone. S'il y a un souci, Hover revient tout seul à H.264. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div></div>
+    <div id="av1Box" style="display:none"><div class="seg" style="margin-top:8px"><button id="av1Off" onclick="setAv1(false)">Vidéo H.264</button><button id="av1On" onclick="setAv1(true)">Vidéo AV1 (expérimental)</button></div>
+      <div class="row"><span style="font-size:12px">AV1 envoie environ un tiers de données en moins pour la même image : utile en 4G. Ton téléphone sait le lire. S'il y a un souci, Hover revient tout seul à H.264. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div></div>
+    <div class="row"><span style="font-size:12px">« Auto » allège l'image toute seule quand le réseau est lent (moins d'images, plus petites) et la remet à la normale quand il va mieux. « Économie » reste léger en permanence (forfait limité, 4G faible). « Qualité max » ne règle rien. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div>
+  </div>
+  <div class="card"><h3>Voix et image</h3>
+    <div class="seg"><button id="syOff" onclick="setSync(false)">Normal</button><button id="syOn" onclick="setSync(true)">Caler l'image sur le son</button></div>
+    <div class="row"><span style="font-size:12px">Le son met plus de temps que l'image à sortir du téléphone (surtout avec des écouteurs Bluetooth). Pour regarder une vidéo, « Caler » retarde l'image du même temps : la voix colle aux lèvres, mais les gestes répondent avec ce retard. Sans effet si le son est coupé.</span></div>
+  </div>
+  <div class="card"><h3>Son et luminosité du PC</h3>
+    <button style="width:100%" onclick="openPc()">Régler le volume et la luminosité</button>
+  </div>
+  <div class="card"><h3>Pavé tactile</h3>
+    <label class="lvl"><span>Vitesse du pointeur<em id="sensVal"></em></span><input id="sens" type="range" min="50" max="220" step="10" oninput="setSens(this.value)"></label>
+    <div class="row"><span style="font-size:12px">Un doigt : déplacer. Taper : clic. Taper puis reposer le doigt et glisser : sélectionner ou déplacer. Appui long ou taper à deux doigts : clic droit. Deux doigts : défiler.</span></div>
   </div>
   <div class="card"><h3>Vibrations</h3>
     <div class="seg" id="hapSeg"><button data-h="non" onclick="setHaptic('non')">Non</button><button data-h="douce" onclick="setHaptic('douce')">Douces</button><button data-h="forte" onclick="setHaptic('forte')">Fortes</button></div>
@@ -266,6 +324,11 @@
     <button style="width:100%" onclick="window.HoverApp && HoverApp.changeAddress()">Changer l'adresse de ce PC</button>
     <div class="row"><span style="font-size:12px">« Déconnexion » ramène à la liste de tes PC. Pour en ajouter un, ouvre Hover sur ce PC et scanne le QR code. L'interface se met à jour toute seule depuis le PC : pas besoin de réinstaller l'application.</span></div>
   </div>
+  <div class="card"><h3>Diagnostic</h3>
+    <div class="seg"><button id="hudOff" onclick="setHud(false)">Masqué</button><button id="hudOn" onclick="setHud(true)">Tableau de mesures</button></div>
+    <button style="width:100%;margin-top:10px" id="diagBtn" onclick="copyDiagnostic()">Copier le diagnostic</button>
+    <div class="row"><span style="font-size:12px">Le tableau montre la cadence, le débit et le retard à chaque étape, pendant que tu regardes une fenêtre. Le diagnostic est un rapport sans mot de passe ni adresse, à coller dans un message.</span></div>
+  </div>
   <div class="card"><h3>Connexion</h3>
     <div class="row"><span>Adresse</span><span id="setHost"></span></div>
     <div class="row"><span>Réseau</span><span id="setNet"></span></div>
@@ -275,10 +338,23 @@
   </div>
 </div>
 
+<div id="banner" role="status"></div>
+<div id="hud"></div>
 <div id="toast"></div>
 
 <div id="tabSheet" onclick="if (event.target === this) closeTabs()">
   <div id="tabBox"><h3>Fenêtres ouvertes</h3><div id="tabList"></div></div>
+</div>
+
+<div id="pcSheet" onclick="if (event.target === this) closePc()">
+  <div class="sheetBox">
+    <h3>Son et luminosité du PC</h3>
+    <label class="lvl"><span>Volume<em id="pcVolVal"></em></span><input id="pcVol" type="range" min="0" max="100" oninput="slidePc('volume', this.value)"></label>
+    <label class="lvl"><span>Luminosité<em id="pcLumVal"></em></span><input id="pcLum" type="range" min="0" max="100" oninput="slidePc('brightness', this.value)"></label>
+    <button class="reset" id="pcMute" onclick="toggleMute()">Couper le son du PC</button>
+    <p id="pcNote"></p>
+    <button class="reset" onclick="closePc()">Fermer</button>
+  </div>
 </div>
 
 <div id="sizeSheet" onclick="if (event.target === this) closeSize()">
@@ -300,11 +376,13 @@
   <button id="tabHome" onclick="goTab('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
   <button id="tabPad" onclick="goTab('pad')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18M12 15v5"/></svg>Trackpad</button>
   <button id="tabKb" onclick="goTab('kb')"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Clavier</button>
+  <button id="tabPerf" onclick="openPerf()"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Perfs</button>
   <button id="tabSet" onclick="goTab('settings')"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Paramètres</button>
 </nav>
 
 <div id="view" class="screen">
   <div id="bar"><button onclick="closeView()">‹</button><span id="title"></span><span id="status">…</span>
+    <button id="wPc" onclick="openPc()" title="Son et luminosité du PC">☀</button>
     <button id="wSize" onclick="openSize()" title="Choisir la taille de la fenêtre du PC">Adapter</button>
     <button id="wFull" onclick="setFull(true)" title="Plein écran" style="display:none">⛶</button></div>
   <div id="browserBar">
@@ -313,7 +391,7 @@
     <button id="bFull" onclick="setFull(true)" title="Plein écran">⛶</button>
     <button onclick="closeTab()" title="Fermer l'onglet">✕</button>
   </div>
-  <div id="stage"><div id="wrap"><canvas id="screen"></canvas><div id="cursor"></div></div></div>
+  <div id="stage"><div id="wrap"><canvas id="screen"></canvas><canvas id="hq"></canvas><div id="cursor"></div></div></div>
   <div id="pad">
     <div id="padArea"></div>
     <div id="scrollStrip"></div>
@@ -340,6 +418,8 @@
   <div id="fsMenu">
     <div id="deckLcd"><span></span><span></span></div>
     <button onclick="closeView()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></span><span class="lb">Accueil</span><span class="st"></span></button>
+    <button id="fsDesk" onclick="toggleMenu(false); switchTo(desktopWin(), current && current.desktop)"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg></span><span class="lb">Bureau</span><span class="st"></span></button>
+    <button id="fsPc" onclick="openPc()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span><span class="lb">Son/lumière</span><span class="st"></span></button>
     <button id="fsTabs" onclick="openTabs()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></span><span class="lb">Onglets</span><span class="st"></span></button>
     <button id="fsSize" onclick="openSize()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span><span class="lb">Adapter</span><span class="st"></span></button>
     <button id="fsPad" onclick="toggleMode()"><span class="ico"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15h16M12 15v5"/></svg></span><span class="lb">Trackpad</span><span class="st"></span></button>
@@ -373,14 +453,113 @@ let ws = null, current = null, retry = null, timer = null, tries = 0, notice = 0
 
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
-  document.body.classList.toggle('tabs', id === 'home' || id === 'settings');
+  document.body.classList.toggle('tabs', id === 'home' || id === 'settings' || id === 'perf');
+  $('tabPerf').classList.toggle('on', id === 'perf');
   $('tabHome').classList.toggle('on', id === 'home'); $('tabSet').classList.toggle('on', id === 'settings');
+  if (typeof drawHud === 'function') drawHud();
+}
+
+// ---- Performances du PC (comme le gestionnaire des tâches) ----
+const PERF_POINTS = 60, perfHist = {}; let perfTimer = 0;
+function openPerf() { stopTimer(); show('perf'); $('perfNote').textContent = 'Lecture…'; clearTimeout(perfTimer); perfTick(); }
+async function perfTick() {
+  if (!$('perf').classList.contains('on')) return;   // on ne mesure que pendant qu'on regarde
+  if (!document.hidden) try { drawPerf(await api('/api/perf')); $('perfNote').textContent = 'Mise à jour chaque seconde · 1 minute affichée'; } catch (e) { $('perfNote').textContent = e.message; }
+  clearTimeout(perfTimer); perfTimer = setTimeout(perfTick, 1000);
+}
+const gb = b => (b / 1073741824).toFixed(b < 107374182400 ? 1 : 0) + ' Go';
+const speed = bits => bits >= 1e6 ? (bits / 1e6).toFixed(1) + ' Mbit/s' : Math.round(bits / 1e3) + ' kbit/s';
+function perfCard(key, title, value, detail, series, max, bar) {
+  let c = $('pf-' + key);
+  if (!c) {
+    c = document.createElement('div'); c.className = 'card perf'; c.id = 'pf-' + key;
+    c.innerHTML = '<div class="pfHead"><h3></h3><b></b></div><canvas></canvas><div class="pfBar"><i></i></div><small></small>';
+    $('perfCards').appendChild(c);
+  }
+  c.querySelector('h3').textContent = title; c.querySelector('b').textContent = value; c.querySelector('small').textContent = detail;
+  const cv = c.querySelector('canvas'), track = c.querySelector('.pfBar');
+  cv.style.display = series ? '' : 'none'; track.style.display = bar === undefined ? 'none' : ''; if (bar !== undefined) track.firstChild.style.width = Math.min(100, bar) + '%';
+  if (series) drawGraph(cv, series, max);
+}
+function push(key, v) { const h = perfHist[key] || (perfHist[key] = []); h.push(v); if (h.length > PERF_POINTS) h.shift(); return h; }
+function drawGraph(cv, lines, max) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const css = getComputedStyle(document.documentElement), colors = [css.getPropertyValue('--accent').trim() || '#e5604d', '#3fbf9b'];
+  g.strokeStyle = 'rgba(128,128,128,.22)'; g.lineWidth = 1;
+  for (const f of [.25, .5, .75]) { g.beginPath(); g.moveTo(0, h * f); g.lineTo(w, h * f); g.stroke(); }
+  const top = max || Math.max(1e5, ...lines.flat()) * 1.15, step = w / (PERF_POINTS - 1);
+  lines.forEach((data, n) => {
+    g.beginPath(); data.forEach((v, i) => { const x = w - (data.length - 1 - i) * step, y = h - 2 - Math.min(1, v / top) * (h - 4); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.strokeStyle = colors[n]; g.lineWidth = 2; g.stroke();
+    if (n === 0 && data.length > 1) { g.lineTo(w, h); g.lineTo(w - (data.length - 1) * step, h); g.globalAlpha = .14; g.fillStyle = colors[n]; g.fill(); g.globalAlpha = 1; }
+  });
+}
+function drawPerf(p) {
+  const c = p.cpu, up = p.uptime, days = Math.floor(up / 86400);
+  perfCard('cpu', 'Processeur', Math.round(c.percent) + ' %', `${c.cores} cœurs, ${c.threads} fils${c.ghz ? ' · ' + c.ghz + ' GHz' : ''} · allumé depuis ${days ? days + ' j ' : ''}${Math.floor(up % 86400 / 3600)} h ${Math.floor(up % 3600 / 60)} min`, [push('cpu', c.percent)], 100);
+  const ram = p.ram.used / p.ram.total * 100;
+  perfCard('ram', 'Mémoire', Math.round(ram) + ' %', `${gb(p.ram.used)} utilisés sur ${gb(p.ram.total)}`, [push('ram', ram)], 100);
+  const g = p.gpu;
+  if (g) {
+    perfCard('gpu', 'Carte graphique', (g.percent ?? '–') + ' %', `${g.name}${g.temp !== undefined ? ' · ' + g.temp + ' °C' : ''}${g.encoder !== undefined ? ' · encodeur vidéo ' + g.encoder + ' %' : ''}`, [push('gpu', g.percent || 0)], 100);
+    if (g.mem_total) perfCard('vram', 'Mémoire vidéo', Math.round(g.mem_used / g.mem_total * 100) + ' %', `${gb(g.mem_used)} sur ${gb(g.mem_total)}`, null, 0, g.mem_used / g.mem_total * 100);
+  }
+  for (const n of p.net) perfCard('net-' + n.name.replace(/\W/g, ''), n.name, '↓ ' + speed(n.down), `envoi ${speed(n.up)}${n.link ? ' · lien ' + (n.link >= 1000 ? n.link / 1000 + ' Gbit/s' : n.link + ' Mbit/s') : ''} · rouge : réception, vert : envoi`, [push('rx' + n.name, n.down), push('tx' + n.name, n.up)], 0);
+  const io = p.disk_io, mo = b => (b / 1048576).toFixed(1) + ' Mo/s';
+  perfCard('io', 'Activité des disques', mo(io.read + io.write || 0), `lecture ${mo(io.read || 0)} · écriture ${mo(io.write || 0)}`, [push('dr', (io.read || 0) * 8), push('dw', (io.write || 0) * 8)], 0);
+  for (const d of p.disks) perfCard('d-' + d.name.replace(/\W/g, ''), 'Disque ' + d.name, Math.round(d.used / d.total * 100) + ' %', `${gb(d.total - d.used)} libres sur ${gb(d.total)}`, null, 0, d.used / d.total * 100);
 }
 
 // ---- Adaptation automatique des fenêtres du PC ----
 let autoFit = localStorage.getItem('rd_autofit') !== '0';
 function setAutoFit(on) { autoFit = on; localStorage.setItem('rd_autofit', on ? '1' : '0'); $('afOn').classList.toggle('on', on); $('afOff').classList.toggle('on', !on); }
 setAutoFit(autoFit);
+
+// ---- Tableau de mesures (HUD) et diagnostic ----
+let qualLevel = 0, serverFeatures = [], syncOn = localStorage.getItem('rd_sync') === '1', lastSound = null;
+function setSync(on) { syncOn = on; localStorage.setItem('rd_sync', on ? '1' : '0'); $('syOn').classList.toggle('on', on); $('syOff').classList.toggle('on', !on); }   // ce que le PC sait faire (annoncé à la connexion)
+let hudOn = localStorage.getItem('rd_hud') === '1', lastStats = null;
+function setHud(on) { hudOn = on; localStorage.setItem('rd_hud', on ? '1' : '0'); $('hudOn').classList.toggle('on', on); $('hudOff').classList.toggle('on', !on); drawHud(); }
+const ROUTE = { direct: 'Tailscale direct', peer_relay: 'Tailscale relais perso', relay: 'Tailscale relais PARTAGÉ', offline: 'téléphone hors ligne', unknown: 'trajet inconnu', wifi: 'Wi-Fi local (en clair)', local: 'ce PC' };
+// Retard estimé du son sur le PC : file d'attente locale + sortie audio du téléphone + un morceau capturé (46 ms) ; à comparer au « total » de l'image
+function soundParts() {
+  if (!aws || !afmt || !actx) return null;
+  const q = Math.max(0, anext - actx.currentTime) * 1000, out = ((actx.outputLatency || 0) + (actx.baseLatency || 0)) * 1000;
+  return { q, out, ms: q + out + 46 };
+}
+function soundLag() {
+  const p = soundParts(); if (p) lastSound = { text: `son ≈ ${Math.round(p.ms)} ms (file ${Math.round(p.q)}, sortie ${Math.round(p.out)})`, at: Date.now() };
+  return p ? lastSound.text + '\n' : '';
+}
+// Image retardée du même temps que le son (si demandé) : écart = retard du son − retard de l'image, lissé pour ne jamais saccader
+let syncSmooth = 0;
+setInterval(() => {
+  const p = soundParts(), video = lastStats && lastStats.total;
+  let want = syncOn && p && typeof video === 'number' ? Math.min(900, Math.max(0, p.ms - video)) : 0;
+  syncSmooth += Math.max(-60, Math.min(40, want - syncSmooth));
+  Video.delay(syncSmooth < 20 ? 0 : syncSmooth);
+}, 500);
+function drawHud() {
+  const h = $('hud'), s = lastStats, on = hudOn && s && current && $('view').classList.contains('on');   // seulement devant une fenêtre du PC
+  h.classList.toggle('on', !!on); if (!on) return;
+  const v = (x, u = '') => x === null || x === undefined ? '–' : x + u;
+  h.textContent = `${v(s.fps)}/${v(s.target)} i/s  ignorées ${v(s.skipped)}/s  ${v(s.kbps)} kbit/s\n` +
+    `PC : capture ${v(s.grab, ' ms')} + encodage ${v(s.encode, ' ms')}\n` +
+    `réseau ${v(s.transit, ' ms')}\n` +
+    `tél. : décodage ${v(s.decode, ' ms')} + affichage ${v(s.show, ' ms')}\n` +
+    `total ${v(s.total, ' ms')}  gigue ${v(s.jitter, ' ms')}  ping ${v(s.rtt, ' ms')}\n` +
+    `${hqScale > 1.05 ? `image ×${hqScale.toFixed(1)} agrandie${hqOn ? ' (renforcée)' : ''}\n` : ''}${soundLag()}${s.capture} · ${s.encoder}${s.udp && s.udp.on ? ' · UDP' + (s.udp.dropped ? ' (' + s.udp.dropped + ' jetées)' : '') : ''}${s.regul ? ` · qualité ${s.regul.profile} ${s.regul.level}/${s.regul.levels - 1}` : ''}\n${ROUTE[s.route && s.route.kind] || '?'}${s.route && s.route.encrypted ? ' (chiffré)' : ''}`;
+}
+async function copyDiagnostic() {
+  const b = $('diagBtn');
+  try {
+    const r = await api('/api/diagnostic', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stats: lastStats ? { ...lastStats, age: Math.round((Date.now() - lastStats.at) / 1000) } : {}, app: { ui: uiVersion ? new Date(Number(uiVersion) / 1e6).toLocaleString('fr-FR') : '?', apk: window.HoverApp ? 'application Android' : 'navigateur' } }) });
+    const snd = soundLag().trim() || (lastSound && Date.now() - lastSound.at < 30000 ? lastSound.text + ' (relevé il y a ' + Math.round((Date.now() - lastSound.at) / 1000) + ' s)' : ''); await navigator.clipboard.writeText(r.text + '\n' + (snd ? 'Son : ' + snd.replace('\n', ' ') : 'Son : désactivé pendant la mesure') + (syncOn ? '\nImage calée sur le son : oui' : '')); b.textContent = 'Copié ✓'; toast('Diagnostic copié : colle-le dans un message', 2500);
+  } catch (e) { b.textContent = 'Échec de la copie'; }
+  setTimeout(() => { b.textContent = 'Copier le diagnostic'; }, 2500);
+}
 
 // ---- Thème, onglets du bas, état du réseau ----
 let browserFs = !window.HoverApp && localStorage.getItem('rd_bfs2') !== '0';   // plein écran du navigateur (activé par défaut) : plus de barres Chrome. Chrome affiche un bandeau une fois à l'entrée ; on ne quitte donc jamais le plein écran de nous-mêmes
@@ -389,6 +568,17 @@ function setBrowserFs(on) {
   if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 let imgQuality = localStorage.getItem('rd_iq') === 'fluide' ? 'fluide' : 'nette';
+let smoothOn = localStorage.getItem('rd_smooth') !== '0', udpOn = localStorage.getItem('rd_udp') !== '0';   // l'UDP est essayé par défaut ; il se désactive tout seul si le réseau ne s'y prête pas
+function setSmooth(on) { smoothOn = on; localStorage.setItem('rd_smooth', on ? '1' : '0'); $('smOn').classList.toggle('on', on); $('smOff').classList.toggle('on', !on); }
+function setUdp(on) { udpOn = on; localStorage.setItem('rd_udp', on ? '1' : '0'); $('udpOn').classList.toggle('on', on); $('udpOff').classList.toggle('on', !on); }
+let hevcOn = localStorage.getItem('rd_hevc') === '1';
+function setHevc(on) { hevcOn = on; localStorage.setItem('rd_hevc', on ? '1' : '0'); $('hevcOn').classList.toggle('on', on); $('hevcOff').classList.toggle('on', !on); }
+let av1On = localStorage.getItem('rd_av1') === '1';
+function setAv1(on) { av1On = on; localStorage.setItem('rd_av1', on ? '1' : '0'); $('av1On').classList.toggle('on', on); $('av1Off').classList.toggle('on', !on); }
+let hqOn = localStorage.getItem('rd_hq') !== '0';
+function setHq(on) { hqOn = on; localStorage.setItem('rd_hq', on ? '1' : '0'); $('hqOn').classList.toggle('on', on); $('hqOff').classList.toggle('on', !on); if (!on) hqHide(); }
+let regul = ['auto', 'eco', 'max'].includes(localStorage.getItem('rd_regul')) ? localStorage.getItem('rd_regul') : 'auto';
+function setRegul(r) { regul = r; localStorage.setItem('rd_regul', r); for (const [k, id] of [['auto', 'rgAuto'], ['eco', 'rgEco'], ['max', 'rgMax']]) $(id).classList.toggle('on', r === k); }
 function setImgQuality(q) { imgQuality = q; localStorage.setItem('rd_iq', q); $('iqFluide').classList.toggle('on', q === 'fluide'); $('iqNette').classList.toggle('on', q === 'nette'); }
 function setTheme(t) {
   document.documentElement.dataset.theme = t; localStorage.setItem('rd_theme', t);
@@ -408,7 +598,7 @@ function setHaptic(h) { haptic = h; localStorage.setItem('rd_haptic', h); for (c
 setHaptic(haptic);
 if (window.HoverApp && !HoverApp.haptic) $('hapNote').textContent = 'Installe la dernière version de l\'application Android (version 3) pour que le téléphone puisse vibrer.';
 document.addEventListener('click', e => { if (e.isTrusted && e.target.closest('button, [role="button"], .tile, .face')) buzz('tick'); });
-setBrowserFs(browserFs); setImgQuality(imgQuality);
+setBrowserFs(browserFs); setImgQuality(imgQuality); setRegul(regul); setSync(syncOn); setHq(hqOn); setAv1(av1On); setHevc(hevcOn); setUdp(udpOn); setSmooth(smoothOn); if (window.RTCPeerConnection) $('udpBox').style.display = ''; setHud(hudOn);
 if (window.HoverApp) $('appCard').style.display = '';
 // Plusieurs PC (application version 5) : nom du PC affiché, et retour à la liste « Mes PC »
 const PC_LABEL = (window.HoverApp && HoverApp.pcName && HoverApp.pcName()) || '';
@@ -468,13 +658,26 @@ function watchLink(sock, lost) {
     w.tick = now;
     if (sock.readyState > 1) { unwatch(w); return; }
     if (now - w.seen > SILENCE && (w.alive || sock.readyState === 0)) { unwatch(w); sock.onclose = sock.onerror = sock.onmessage = null; try { sock.close(); } catch (e) {} lost(); return; }
-    if (sock.readyState === 1 && now - w.sent >= 2000) { w.sent = now; sock.send('{"t":"ping"}'); }
+    if (sock.readyState === 1 && now - w.sent >= 2000) { w.sent = now; ping(sock); }
   }, 500);
 }
+// Écart d'horloge PC / téléphone : sur les derniers échanges, on garde celui dont l'aller-retour a été le plus court
+const clockSamples = [];
+function clockSample(m) {
+  if (typeof m.c !== 'number' || typeof m.s !== 'number') return;
+  const rtt = performance.now() - m.c; if (rtt < 0 || rtt > 5000) return;
+  clockSamples.push({ rtt, off: m.s - (m.c + rtt / 2) }); if (clockSamples.length > 8) clockSamples.shift();
+  const best = clockSamples.reduce((a, b) => b.rtt < a.rtt ? b : a);
+  send({ t: 'clock', off: best.off, rtt: best.rtt });
+  // écart utilisé pour lisser la lecture : pris tout de suite, affiné une seule fois quand on a de bons échanges (les horloges ne dérivent pas en quelques minutes)
+  if (smOff === null) { smOff = best.off; smFine = false; } else if (!smFine && clockSamples.length >= 5) { smFine = true; Video.shiftBase(best.off - smOff); smOff = best.off; }
+}
+let smFine = false, smOff = null;
+const ping = sock => sock.send(JSON.stringify({ t: 'ping', c: performance.now() }));
 function unwatch(w) { clearInterval(w.timer); watched.delete(w); }
 function probeLinks() {   // le réseau vient de changer, ou l'application revient à l'écran : réponse exigée en 1,5 s
   const now = Date.now();
-  for (const w of watched) { w.seen = Math.min(w.seen, now - SILENCE + 1500); w.tick = now; if (w.sock.readyState === 1) { w.sent = now; w.sock.send('{"t":"ping"}'); } }
+  for (const w of watched) { w.seen = Math.min(w.seen, now - SILENCE + 1500); w.tick = now; if (w.sock.readyState === 1) { w.sent = now; ping(w.sock); } }
   if (current && !ws && tries) { tries = 1; clearTimeout(retry); connect(); }
 }
 addEventListener('online', probeLinks);
@@ -733,6 +936,38 @@ async function pumpThumbs() {
   }
 }
 
+// ---- Bureau entier (écran principal du PC) : la « fenêtre » numéro 0 ----
+function desktopWin() { return { hwnd: 0, key: 0, kind: 'window', desktop: true, title: 'Bureau', process: 'Bureau', minimized: false }; }
+function openDesktop() { openWindow(desktopWin()); }
+
+// ---- Son et luminosité du PC ----
+let pcTimer = 0, pcPending = {};
+async function openPc() {
+  toggleMenu(false); $('pcSheet').classList.add('open'); $('pcNote').textContent = 'Lecture des réglages…';
+  try { showPc(await api('/api/levels')); } catch (e) { $('pcNote').textContent = e.message; }
+}
+function closePc() { $('pcSheet').classList.remove('open'); }
+function showPc(l) {
+  for (const [k, id] of [['volume', 'pcVol'], ['brightness', 'pcLum']]) {
+    const none = l[k] === null, r = $(id); r.disabled = none;
+    if (!none && !(k in pcPending)) r.value = l[k];
+    $(id + 'Val').textContent = none ? 'indisponible' : r.value + ' %';
+  }
+  $('pcMute').textContent = l.muted ? 'Remettre le son du PC' : 'Couper le son du PC'; $('pcMute').disabled = !!l.listening; $('pcMute').dataset.on = l.muted ? '1' : '';
+  $('pcNote').textContent = [l.listening ? 'Le téléphone écoute : Hover coupe le son du PC pour ne pas l\'entendre deux fois. Le volume du téléphone se règle avec ses boutons.' : '',
+    l.brightness === null ? 'Luminosité : ton écran ne la laisse pas régler. Sur un écran externe, active « DDC/CI » dans son menu.' : ''].filter(Boolean).join(' ');
+}
+function slidePc(key, value) {   // le curseur envoie au plus 8 fois par seconde (un écran met du temps à répondre)
+  pcPending[key] = +value; $(key === 'volume' ? 'pcVolVal' : 'pcLumVal').textContent = value + ' %';
+  if (!pcTimer) pcTimer = setTimeout(flushPc, 120);
+}
+async function flushPc() {
+  const body = pcPending; pcPending = {};
+  try { showPc(await api('/api/levels', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })); } catch (e) { $('pcNote').textContent = e.message; }
+  pcTimer = Object.keys(pcPending).length ? setTimeout(flushPc, 120) : 0;
+}
+function toggleMute() { pcPending.muted = !$('pcMute').dataset.on; if (!pcTimer) pcTimer = setTimeout(flushPc, 0); }
+
 // ---- Vue d'une fenêtre ----
 let carryMode = null;   // format de la fenêtre quittée, reporté sur la suivante quand on change d'onglet
 async function openWindow(w) {
@@ -742,15 +977,16 @@ async function openWindow(w) {
   }
   $('title').textContent = w.title;
   show('view');
+  $('view').classList.toggle('desk', !!w.desktop);
   const br = w.kind === 'browser';
   $('view').classList.remove('menu', 'keysOn');
   setFull(fullPref, false);
   zoom = 1; closeSize(); sizePending = null; syncFit(w.size || (w.fitted ? 'fit' : null)); wantMode = w.size || (w.fitted ? 'fit' : null);
   $('view').classList.toggle('br', br);
   $('modeBtn').style.display = br ? 'none' : '';
-  $('cursor').style.display = 'none'; lastCursor = null;
+  $('cursor').style.display = 'none'; lastCursor = localPos = null; curShape = 'arrow';
   if (br) { if (mode === 'pad') toggleMode(); $('url').value = w.url || ''; }
-  else {
+  else if (!w.desktop) {
     try { await api('/api/windows/' + w.hwnd + '/focus', { method: 'POST' }); } catch (e) {}
     if ((autoFit || carryMode) && !w.fitted && current === w) await applySize(carryMode || 'fit');
     carryMode = null;   // la fenêtre prend la forme du téléphone avant le premier affichage
@@ -771,7 +1007,7 @@ function openSize() { toggleMenu(false); if (current && current.kind !== 'browse
 function closeSize() { $('sizeSheet').classList.remove('open'); }
 let sizeBusy = false, sizePending = null, wantMode = null;   // wantMode : format choisi (la fenêtre le suit tant que la zone d'affichage change)
 async function applySize(mode) {
-  const w = current; if (!w || w.kind === 'browser') return;
+  const w = current; if (!w || w.kind === 'browser' || w.desktop) return;
   if (mode === 'origin') { closeSize(); wantMode = null; await restoreAll(); return; }
   closeSize();
   if (sizeBusy) { sizePending = mode; return; }   // un réglage est en cours : on enchaîne dès qu'il est fini
@@ -802,7 +1038,16 @@ setInterval(() => {
   if (Date.now() - lastFit < 1500) return;
   seenAspect = 0; lastFit = Date.now(); fitNow();
 }, 400);
-function closeStream() { clearTimeout(retry); clearTimeout(notice); notice = 0; if (ws) { ws.onclose = null; ws.close(); ws = null; } Video.reset(); }
+const BANNERS = {
+  locked: "Le PC est verrouillé : déverrouille-le avec son clavier pour reprendre.",
+  admin: "Ce programme est lancé en administrateur : Windows empêche Hover de le commander. Tu peux le regarder, mais pas cliquer.",
+  minimized: "Cette fenêtre est réduite sur le PC. Rouvre-la sur le PC (ou choisis-en une autre dans la liste) : l'image reviendra toute seule.",
+  black: "L'image est toute noire : la fenêtre est peut-être vide, ou son contenu (vidéo protégée) ne peut pas être capturé.",
+  searching: "La fenêtre n'est plus au même endroit sur le PC (redémarrage ou programme fermé). Hover la cherche…",
+  reconnecting: "Reconnexion… Le réseau est coupé ou le PC est en veille. Hover reprend tout seul dès que c'est possible.",
+};
+function banner(state) { const b = $('banner'); b.textContent = BANNERS[state] || ''; b.classList.toggle('on', !!BANNERS[state]); }
+function closeStream(keepBanner) { qualLevel = 0; viewSent = 0; stopUdp(false); if (!keepBanner) banner(null); drawHud(); clearTimeout(retry); clearTimeout(notice); notice = 0; if (ws) { ws.onclose = null; ws.close(); ws = null; } Video.reset(); }
 // La page émulée prend la forme exacte de la zone d'affichage : on voit tout, sans défilement parasite
 let vpTimer = 0;
 function syncViewport() {
@@ -815,10 +1060,21 @@ function syncViewport() {
 new ResizeObserver(() => { syncViewport(); layoutStage(); }).observe($('stage'));
 // L'image tient entière dans la zone d'affichage (sans bandes inutiles) ; le zoom à deux doigts l'agrandit jusqu'à x4
 let zoom = 1;
+// Netteté du texte : le PC prépare l'image à la taille exacte où elle sera affichée (en pixels de l'écran, zoom compris). Le navigateur
+// n'a alors plus rien à réduire ni à agrandir (c'est ce ré-échantillonnage qui rend le texte flou) ; on ne fait que coller l'image pixel pour pixel.
+let viewTimer = 0, viewSent = 0;
 function layoutStage() {
   const st = $('stage'), cw = canvas.width, ch = canvas.height; if (!cw || !ch || st.clientWidth < 10) return;
-  const base = Math.min(st.clientWidth, st.clientHeight * cw / ch);
-  $('wrap').style.width = Math.round(base * zoom) + 'px';
+  const base = Math.min(st.clientWidth, st.clientHeight * cw / ch), dpr = window.devicePixelRatio || 1;
+  let w = base * zoom;
+  if (Math.abs(cw - w * dpr) / (w * dpr) < 0.04) w = cw / dpr;   // l'image a déjà la bonne taille : un pixel d'image pour un pixel d'écran
+  if ($('wrap').style.width !== w + 'px') hqHide();
+  $('wrap').style.width = w + 'px';
+  clearTimeout(viewTimer); viewTimer = setTimeout(() => {
+    if (!current || current.kind === 'browser' || !ws || ws.readyState !== 1) return;
+    const px = Math.round($('wrap').getBoundingClientRect().width * dpr / 2) * 2;
+    if (px > 100 && Math.abs(px - viewSent) > 8) { viewSent = px; send({ t: 'view', w: px }); }
+  }, 250);
 }
 window.addEventListener('resize', syncViewport);
 
@@ -912,8 +1168,8 @@ function startSound(again_) {   // again_ : reprise après une coupure, on garde
     if (actx.state !== 'running') actx.resume().catch(() => {});
     const i16 = new Int16Array(e.data), ch = afmt.channels, n = Math.floor(i16.length / ch), t = actx.currentTime;
     if (!got++) $('fab').classList.add('snd');
-    if (anext - t > 0.6) return;                  // trop de retard accumulé : on jette ce morceau pour rattraper le direct
-    if (anext < t + 0.02) anext = t + 0.15;       // (re)démarrage : petite réserve contre les saccades
+    if (anext - t > 0.28) return;                 // trop de retard accumulé : on jette ce morceau pour rester calé sur l'image (le son ne doit pas traîner derrière)
+    if (anext < t + 0.02) anext = t + 0.09;       // (re)démarrage : petite réserve contre les saccades (un morceau fait 46 ms)
     const buf = actx.createBuffer(ch, n, afmt.rate);
     for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = i16[i * ch + c] / 32768; }
     const src = actx.createBufferSource(); src.buffer = buf; src.connect(again); src.start(anext); anext += buf.duration;
@@ -978,99 +1234,312 @@ function closeView() {
 
 // ---- Images reçues : JPEG nets quand c'est calme, vidéo H.264 (décodée par la puce du téléphone) quand ça bouge ----
 // Chaque image porte un numéro ; on accuse réception pour que le PC ne prenne jamais d'avance (pas de retard qui s'accumule).
+const hq = $('hq'), hctx = hq.getContext('2d');
+function hqHide() { $('hq').style.display = 'none'; }
+// Image fixe plus petite que l'écran : agrandie ici avec le meilleur filtre du navigateur, puis légèrement affinée (le texte reste lisible au lieu de baver)
+function sharpen(c, w, h, a) {
+  const id = c.getImageData(0, 0, w, h), s = id.data, o = new Uint8ClampedArray(s), k = 1 + 4 * a, w4 = w * 4;
+  for (let y = 1; y < h - 1; y++) for (let i = y * w4 + 4, e = y * w4 + w4 - 4; i < e; i += 4) {
+    o[i] = k * s[i] - a * (s[i - 4] + s[i + 4] + s[i - w4] + s[i + w4]);
+    o[i + 1] = k * s[i + 1] - a * (s[i - 3] + s[i + 5] + s[i - w4 + 1] + s[i + w4 + 1]);
+    o[i + 2] = k * s[i + 2] - a * (s[i - 2] + s[i + 6] + s[i - w4 + 2] + s[i + w4 + 2]);
+  }
+  c.putImageData(new ImageData(o, w, h), 0, 0);
+}
+let hqScale = 1, sharpCost = 0, lastHq = 0;   // l'affinage coûte du temps sur un téléphone lent : on le saute s'il pèse trop ou si les images fixes se suivent de près
+function hqDraw(img) {
+  const dpr = window.devicePixelRatio || 1, r = $('wrap').getBoundingClientRect(), tw = Math.round(r.width * dpr), th = Math.round(r.height * dpr);
+  hqScale = tw / img.width;
+  if (!hqOn || hqScale < 1.25 || tw * th > 7.5e6 || tw < 50) { hqHide(); return; }
+  if (hq.width !== tw || hq.height !== th) { hq.width = tw; hq.height = th; }
+  hctx.imageSmoothingEnabled = true; hctx.imageSmoothingQuality = 'high';
+  const t0 = performance.now(); hctx.drawImage(img, 0, 0, tw, th);
+  if (t0 - lastHq > 300 && sharpCost < 60) { sharpen(hctx, tw, th, 0.45); sharpCost = performance.now() - t0; } else sharpCost *= 0.7;
+  lastHq = t0;
+  hq.style.display = 'block';
+}
 const Video = (() => {
   let dec = null, fed = 0, shown = 0, next = null, raf = 0, needKey = true, ok = false, fails = 0;
   // Décodeur disponible seulement sur une adresse sûre (HTTPS, ou adresse locale de l'application Android)
+  let av1ok = false, hevcok = false, curCodec = '';
   const ready = (async () => {
     try { ok = !!window.VideoDecoder && (await VideoDecoder.isConfigSupported({ codec: 'avc1.42002a', optimizeForLatency: true })).supported; } catch (e) { ok = false; }
+    try { av1ok = ok && (await VideoDecoder.isConfigSupported({ codec: 'av01.0.13M.08', optimizeForLatency: true })).supported; } catch (e) { av1ok = false; }
+    try { hevcok = ok && (await VideoDecoder.isConfigSupported({ codec: 'hev1.1.6.L153.B0', optimizeForLatency: true })).supported; } catch (e) { hevcok = false; }
+    $('av1Box').style.display = av1ok ? '' : 'none'; $('hevcBox').style.display = hevcok ? '' : 'none';
   })();
   const ack = n => send({ t: 'ack', n });
+  // Mesures : pour chaque image affichée, [numéro, réception, décodée, affichée] (heure du téléphone), envoyées par lots d'une seconde
+  const rxAt = new Map(), tcAt = new Map(); let rows = [], flush = 0;
+  const HEAD = 9;   // en-tête d'image : type (1) + numéro (4) + instant de capture sur l'horloge du PC, en ms (4)
+  function note(row) {
+    rows.push(row); if (rows.length > 300) rows.shift();
+    if (!flush) flush = setTimeout(() => { flush = 0; if (rows.length) send({ t: 'm', f: rows }); rows = []; }, 1000);
+  }
   function paint() {
     raf = 0; if (!next) return;
-    const { n, img } = next; next = null; shown = n;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height); img.close();
+    const { n, img, rx, dec, hold, still } = next; next = null; shown = n;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    if (still) hqDraw(img); else if (hq.style.display !== 'none') hqHide();
+    img.close();
+    if (rx !== undefined) note([n, +rx.toFixed(1), +dec.toFixed(1), +(performance.now() - (hold || 0)).toFixed(1)]);   // le retard voulu (calage sur le son) n'est pas compté dans les mesures
   }
-  function present(n, img) {   // une seule image par rafraîchissement : la plus récente
+  function show(n, img, rx, dec, hold, still) {   // une seule image par rafraîchissement : la plus récente
     if (n <= shown || (next && n < next.n)) { img.close(); return; }
     if (next) next.img.close();
-    next = { n, img }; if (!raf) raf = requestAnimationFrame(paint);
+    next = { n, img, rx, dec, hold, still }; if (!raf) raf = requestAnimationFrame(paint);
+  }
+  // Calage sur le son : les images attendent `delayMs` avant d'être montrées (copiées en bitmap, pour ne pas bloquer le décodeur du téléphone)
+  let delayMs = 0, held = [], holdTimer = 0, missCnt = 0, topN = 0, lastKeyAsk = 0, expect = 0, gapAt = 0, lastNack = 0; const rbuf = new Map();
+  function drain() {
+    const now = performance.now(); let last = null;
+    while (held.length && (held[0].rel !== undefined ? held[0].rel : held[0].at + delayMs) <= now) { if (last) last.img.close(); last = held.shift(); }
+    if (last) show(last.n, last.img, last.rx, last.dec, last.rel !== undefined ? 0 : delayMs, last.still);
+    if (!held.length && !delayMs && holdTimer) { clearInterval(holdTimer); holdTimer = 0; }
+  }
+  // Lissage de la lecture : chaque image est montrée à (instant de capture + délai constant), pas à son heure d'arrivée. Les à-coups du réseau
+  // (une image en retard, deux d'un coup) disparaissent ; le délai suit la gigue mesurée (≈ 8 à 40 ms) et ne grandit que si le réseau l'impose.
+  const sm = { base: 1e9, jit: 0, D: 10, last: 0 };
+  function releaseAt(tc, rx, still) {
+    if (!smoothOn || still || smOff === null || tc === undefined || delayMs) return 0;
+    let d = (rx + smOff - tc) % 4294967296; if (d > 2147483648) d -= 4294967296; else if (d < -2147483648) d += 4294967296;   // trajet apparent (ms) : écart d'horloge compris
+    const idle = rx - sm.last > 250; sm.last = rx;
+    // Cadence régulière : la capture voit l'écran par pas de 6 ms (rafraîchissement du moniteur), une vidéo à 60 images/s arrive donc avec ±6 ms de bruit.
+    // On recale ces instants sur une horloge régulière (intervalle = médiane des derniers, correction douce), sinon l'œil voit des saccades.
+    const tcl = rx - d;
+    if (idle || sm.t === undefined || Math.abs(tcl - sm.t) > 45) { sm.t = tcl; sm.iv = []; sm.I = 16.7; sm.lt = tcl; }
+    else {
+      const iv = tcl - sm.lt; sm.lt = tcl;
+      if (iv > 2 && iv < 80) { sm.iv.push(iv); if (sm.iv.length > 15) sm.iv.shift(); sm.I = sm.iv.slice().sort((a, b) => a - b)[sm.iv.length >> 1]; }
+      sm.t += Math.max(1, Math.round(iv / sm.I)) * sm.I;
+      sm.t += 0.12 * (tcl - sm.t);
+    }
+    const tr = rx - sm.t;      // trajet apparent à partir de l'instant régularisé
+    sm.base = Math.min(tr, sm.base + 0.05);
+    sm.jit = Math.max(tr - sm.base, sm.jit * 0.985);
+    const target = Math.min(120, Math.max(8, sm.jit + 5));
+    sm.D += Math.max(-0.3, Math.min(4, target - sm.D));
+    return idle ? 0 : sm.t + sm.base + sm.D;   // après un silence (écran immobile) : tout de suite, c'est une action de l'utilisateur
+  }
+  let holdRaf = 0;
+  function holdTick() {
+    holdRaf = 0; drain();
+    if (raf) { cancelAnimationFrame(raf); raf = 0; paint(); }   // on est déjà dans un rafraîchissement : on dessine tout de suite
+    if (held.length) holdRaf = requestAnimationFrame(holdTick);
+  }
+  function present(n, img, rx, dec, still, tc) {
+    const rel = releaseAt(tc, rx, still);
+    if (!delayMs && !held.length && (!rel || rel <= performance.now())) { show(n, img, rx, dec, 0, still); return; }
+    const at = dec, add = bmp => { let i = held.length; while (i && held[i - 1].n > n) i--; held.splice(i, 0, { n, img: bmp, rx, dec, at, still, rel: delayMs ? undefined : (rel || performance.now()) }); if (!delayMs) { if (!holdRaf) holdRaf = requestAnimationFrame(holdTick); } else if (!holdTimer) holdTimer = setInterval(drain, 8); };
+    if (typeof VideoFrame !== 'undefined' && img instanceof VideoFrame) createImageBitmap(img).then(b => { img.close(); add(b); }, () => img.close()); else add(img);
   }
   function drop() { if (dec) { const d = dec; dec = null; try { d.close(); } catch (e) {} } needKey = true; }
   function failed(e) {
     console.warn('vidéo', e); drop();
+    if (udpUp()) { if (++udpErr >= 4) stopUdp(true, 'Liaison UDP instable : retour à la liaison standard'); else send({ t: 'keyframe' }); return; }   // une perte UDP peut faire échouer un décodage : on repart d'une image complète
+    if (curCodec.startsWith('hev')) { setHevc(false); toast('H.265 non pris en charge ici : retour à H.264', 3500); closeStream(); connect(); return; }
+    if (curCodec.startsWith('av01')) { setAv1(false); toast('AV1 non pris en charge ici : retour à H.264', 3500); closeStream(); connect(); return; }   // l'AV1 est facultatif : on ne perd jamais la vidéo pour ça
     if (++fails >= 3) { ok = false; closeStream(); connect(); } else send({ t: 'keyframe' });   // décidément non : retour aux images
   }
   return {
-    ready, get ok() { return ok; },
-    reset() { drop(); fed = shown = 0; if (next) { next.img.close(); next = null; } },
+    ready, get ok() { return ok; }, get av1() { return av1ok && av1On; }, get hevc() { return hevcok && hevcOn; },
+    delay(ms) { delayMs = ms; },
+    shiftBase(delta) { sm.base += delta; },
+    lossProbe() { const r = { miss: missCnt, top: topN }; missCnt = 0; return r; },
+    reset() { drop(); fed = shown = 0; missCnt = topN = expect = gapAt = 0; rbuf.clear(); tcAt.clear(); sm.base = 1e9; sm.jit = 0; sm.D = 10; sm.last = 0; sm.t = undefined; smOff = null; smFine = false; rxAt.clear(); rows = []; if (next) { next.img.close(); next = null; } for (const h of held) h.img.close(); held = []; },
     codec(codec) {
-      drop();
-      const d = dec = new VideoDecoder({ output: f => { if (d === dec) { fails = 0; present(f.timestamp, f); } else f.close(); }, error: e => { if (d === dec) failed(e); } });
+      drop(); curCodec = codec;
+      const d = dec = new VideoDecoder({ output: f => { if (d === dec) { fails = 0; const rx = rxAt.get(f.timestamp), tc = tcAt.get(f.timestamp); rxAt.delete(f.timestamp); tcAt.delete(f.timestamp); present(f.timestamp, f, rx, performance.now(), false, tc); } else f.close(); }, error: e => { if (d === dec) failed(e); } });
       d.ondequeue = () => { if (d === dec) ack(fed - d.decodeQueueSize); };
       try { d.configure({ codec, optimizeForLatency: true }); } catch (e) { failed(e); }
     },
-    async frame(buf) {
-      const h = new DataView(buf), kind = h.getUint8(0), n = h.getUint32(1), sock = ws;
-      if (kind === 0) {
-        const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, 5)], { type: 'image/jpeg' }));
-        if (sock !== ws) { bmp.close(); return; }
-        ack(n); present(n, bmp); return;
-      }
-      if (!dec || (needKey && kind !== 2)) { ack(n); return; }
-      needKey = false; fed = n;
-      try { dec.decode(new EncodedVideoChunk({ type: kind === 2 ? 'key' : 'delta', timestamp: n, data: new Uint8Array(buf, 5) })); } catch (e) { failed(e); }
+    // Entrée des images. Hors UDP elles arrivent dans l'ordre : directement au décodeur. En UDP une image peut manquer ou arriver en désordre :
+    // on garde les suivantes de côté, on redemande la manquante par la liaison fiable (elle revient en un aller-retour) et on décode dans l'ordre.
+    frame(buf, viaUdp) {
+      const rx = performance.now(), n = new DataView(buf).getUint32(1);
+      if (n > topN) topN = n;
+      if (!viaUdp && !rbuf.size && !udpUp()) { expect = n + 1; return feed(buf, rx); }
+      if (!expect) expect = n;
+      if (n < expect || rbuf.has(n)) return;
+      rbuf.set(n, [buf, rx]); reorder();
     },
   };
+
+  // Décode une image (numéro n) dans l'ordre d'arrivée garanti par drain().
+  async function feed(buf, rx) {
+    const h = new DataView(buf), kind = h.getUint8(0), n = h.getUint32(1), tc = h.getUint32(5), sock = ws;
+    if (kind === 0) {
+      const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, HEAD)], { type: 'image/jpeg' }));
+      if (sock !== ws) { bmp.close(); return; }
+      ack(n); present(n, bmp, rx, performance.now(), true, tc); return;
+    }
+    if (!dec || (needKey && kind !== 2)) { ack(n); return; }
+    if (n <= fed) return;
+    needKey = false; fed = n; rxAt.set(n, rx); tcAt.set(n, tc); if (tcAt.size > 400) tcAt.delete(tcAt.keys().next().value); if (rxAt.size > 400) rxAt.delete(rxAt.keys().next().value);
+    try { dec.decode(new EncodedVideoChunk({ type: kind === 2 ? 'key' : 'delta', timestamp: n, data: new Uint8Array(buf, HEAD) })); } catch (e) { failed(e); }
+  }
+
+  // Remet les images en ordre ; une image manquante est redemandée (« nack ») ; au bout de 250 ms on repart d'une image complète.
+  function reorder() {
+    while (rbuf.has(expect)) { const [b, t] = rbuf.get(expect); rbuf.delete(expect); expect++; gapAt = 0; feed(b, t); }
+    if (!rbuf.size) return;
+    const now = performance.now(); if (!gapAt) gapAt = now;
+    if (now - gapAt > 250) {
+      rbuf.clear(); expect = 0; gapAt = 0; needKey = true;
+      if (now - lastKeyAsk > 300) { lastKeyAsk = now; send({ t: 'keyframe' }); }
+      return;
+    }
+    if (now - lastNack > 30) {
+      lastNack = now; const top = Math.min(...rbuf.keys()), miss = [];
+      for (let k = expect; k < top && miss.length < 24; k++) miss.push(k);
+      if (miss.length) { missCnt += miss.length; send({ t: 'nack', n: miss }); }
+    }
+  }
+  setInterval(() => { if (rbuf.size) reorder(); }, 15);
 })();
+
+// ---- Liaison UDP (canal de données WebRTC) : la vidéo légère y passe sans attendre les paquets perdus ----
+let udp = null, udpErr = 0;
+const udpUp = () => !!(udp && udp.ch && udp.ch.readyState === 'open');
+function stopUdp(tell, msg) {
+  const u = udp; udp = null; udpErr = 0; if (!u) return;
+  clearTimeout(u.timer); clearInterval(u.loss); try { u.ch && u.ch.close(); u.pc.close(); } catch (e) {}
+  if (tell && ws && ws.readyState === 1) send({ t: 'rtc', stop: true });
+  if (msg) toast(msg, 3500);
+}
+async function startUdp(sock) {
+  stopUdp(false);
+  const pc = new RTCPeerConnection({ iceServers: [] }), u = udp = { pc, ch: null, sock, timer: 0 };
+  const ch = u.ch = pc.createDataChannel('v', { ordered: true, maxRetransmits: 0 }); ch.binaryType = 'arraybuffer';
+  ch.onmessage = e => { if (ws === sock && udp === u) Promise.resolve(Video.frame(e.data, true)).catch(err => console.warn('image UDP', err)); };
+  // Trop d'images perdues en route (plus de 12 % deux fois de suite) : l'image serait abîmée trop souvent, on revient à la liaison standard
+  let prev = null, bad = 0;
+  ch.onopen = () => {
+    clearTimeout(u.timer); if (udp !== u) return; toast('Liaison UDP active', 1500); Video.lossProbe();
+    u.loss = setInterval(() => {
+      const p = Video.lossProbe(); if (prev === null) { prev = p.top; return; }
+      const span = p.top - prev; prev = p.top; if (span < 20) return;
+      bad = p.miss / span > 0.12 ? bad + 1 : 0;   // images à redemander : plus de 12 % deux fois de suite = liaison trop mauvaise pour l'UDP
+      if (bad >= 2) stopUdp(true, 'Réseau trop instable pour l\'UDP : retour à la liaison standard');
+    }, 2000);
+  };
+  ch.onclose = () => { if (udp === u && ws === sock) stopUdp(false, 'Liaison UDP coupée : retour à la liaison standard'); };
+  u.timer = setTimeout(() => { if (udp === u && !udpUp()) stopUdp(true, "La liaison UDP n'a pas pu s'ouvrir : liaison standard"); }, 6000);
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    if (pc.iceGatheringState !== 'complete') await new Promise(res => { const t = setTimeout(res, 1500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }; });
+    if (udp === u && ws === sock) send({ t: 'rtc', sdp: pc.localDescription.sdp });
+  } catch (e) { stopUdp(true); }
+}
+async function udpAnswer(sock, m) {
+  const u = udp; if (!u || u.sock !== sock) return;
+  if (m.error || !m.sdp) { stopUdp(false, 'Liaison UDP refusée par le PC : liaison standard'); return; }
+  try { await u.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch (e) { stopUdp(true); }
+}
 
 async function connect() {
   const target = current; await Video.ready;
   if (!current || current !== target || (DEVICE && !TOKEN)) return;
-  closeStream();
+  closeStream(tries >= 2); if (tries >= 2) banner('reconnecting');   // la coupure dure : on dit pourquoi l'image ne bouge plus
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const numbered = current.kind !== 'browser', path = current.kind === 'browser' ? `/ws/browser/${current.id}` : `/ws/${current.hwnd}`;
-  ws = new WebSocket(`${proto}://${location.host}${path}?token=${encodeURIComponent(TOKEN)}&session=${encodeURIComponent(SESSION)}&quality=${imgQuality === 'fluide' ? 70 : 88}&max_width=${imgQuality === 'fluide' ? 1280 : 2000}${numbered ? '&v=2&h264=' + Video.ok : ''}`);
+  ws = new WebSocket(`${proto}://${location.host}${path}?token=${encodeURIComponent(TOKEN)}&session=${encodeURIComponent(SESSION)}&quality=${imgQuality === 'fluide' ? 70 : 88}&max_width=${imgQuality === 'fluide' ? 1280 : 2000}${numbered ? '&v=2&ts=1&h264=' + Video.ok + '&regul=' + regul + (Video.hevc ? '&hevc=1' : '') + (Video.av1 ? '&av1=1' : '') : ''}`);
   ws.binaryType = numbered ? 'arraybuffer' : 'blob';
   const sock = ws;
-  ws.onopen = () => { $('status').textContent = '●'; if (tries >= 2) toast('Reconnecté', 1200); setTimeout(() => { if (ws === sock) tries = 0; }, 3000); syncViewport(); };
+  ws.onopen = () => { banner(null); if (numbered) { send({ t: 'hello', protocol: 3, features: ['stats', 'cursor_shape', 'win_size', 'state'] }); } if (numbered) for (const d of [0, 150, 500]) setTimeout(() => { if (ws === sock) ping(sock); }, d); $('status').textContent = '●'; if (tries >= 2) toast('Reconnecté', 1200); setTimeout(() => { if (ws === sock) tries = 0; }, 3000); syncViewport(); };
   if (numbered) watchLink(sock, () => lostLink(sock));
   ws.onmessage = async ev => {
     if (typeof ev.data === 'string') {
       const m = JSON.parse(ev.data);
-      if (m.type === 'minimized' && current && current.kind !== 'browser') { closeView(); return; }   // fenêtre réduite sur le PC : retour à l'accueil
-      if (m.type === 'geometry') { canvas.width = m.width; canvas.height = m.height; zoom = 1; layoutStage(); }
+      if (m.type === 'geometry') { hqHide(); canvas.width = m.width; canvas.height = m.height; zoom = 1; layoutStage(); }
       if (m.type === 'closed') { $('status').textContent = 'fermé'; if (current && current.kind === 'browser') closeView(); }
       if (m.type === 'codec') Video.codec(m.codec);
       if (m.type === 'input') remoteInput(m.on);
       if (m.type === 'info') { $('title').textContent = m.title; if (document.activeElement !== $('url')) $('url').value = m.url; }
-      if (m.type === 'cursor') { lastCursor = m.x === null ? null : m; drawCursor(); }
+      if (m.type === 'cursor') serverCursor(m);
+      if (m.type === 'win') winSize = { w: m.w, h: m.h };
+      if (m.type === 'hello') { serverFeatures = m.features || []; if (udpOn && serverFeatures.includes('udp') && window.RTCPeerConnection && numbered) startUdp(sock); }
+      if (m.type === 'rtc') udpAnswer(sock, m);
+      if (m.type === 'state') banner(m.state);
+      if (m.type === 'quality') { if (m.level > qualLevel && regul === 'auto' && m.reason !== 'profil économie') toast('Réseau lent : image allégée', 2200); qualLevel = m.level; }
+      if (m.type === 'pong') clockSample(m);
+      if (m.type === 'stats') { lastStats = m; m.at = Date.now(); drawHud(); }
       return;
     }
-    if (numbered) { Video.frame(ev.data).catch(e => console.warn('image', e)); return; }
+    if (numbered) { Promise.resolve(Video.frame(ev.data)).catch(e => console.warn('image', e)); return; }
     const bmp = await createImageBitmap(ev.data);
     ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
     bmp.close();
   };
   ws.onclose = ev => {
     if (ev.code === 4401) { showLock(); return; }                                   // session expirée
-    if (ev.code === 4404) { $('status').textContent = 'introuvable'; return; }       // fenêtre ou onglet disparu : inutile de réessayer
+    if (ev.code === 4404) { if (current && current.kind !== 'browser') relocate(sock, 0); else $('status').textContent = 'introuvable'; return; }   // fenêtre disparue (PC redémarré, programme fermé) : on la cherche
     lostLink(sock);
   };
 }
 // Liaison perdue : la dernière image reste affichée, et on réessaie tout de suite, puis de moins en moins souvent
 function lostLink(sock) {
   if (ws !== sock || !current) return;
-  closeStream(); $('status').textContent = '○ reconnexion…'; tries++;
+  closeStream(tries >= 1); $('status').textContent = '○ reconnexion…'; tries++; if (tries >= 2) banner('reconnecting');
   if (tries >= 2) { toast('Reconnexion au PC…', 5000); api('/api/status').catch(() => {}); }   // accès expiré : l'écran de déverrouillage s'ouvre
-  retry = setTimeout(connect, [50, 500, 1000, 2000][Math.min(tries - 1, 3)]);
+  retry = setTimeout(() => verifyThenConnect(sock), [50, 500, 1000, 2000][Math.min(tries - 1, 3)]);
+}
+// Après une longue coupure (PC redémarré ?), le numéro de la fenêtre a pu changer, voire être donné à un autre programme : on vérifie avant de se reconnecter
+async function verifyThenConnect(prev) {
+  const w = current; if (!w || w.kind === 'browser' || w.desktop || tries < 3 || ws) { connect(); return; }
+  let list = null; try { list = await api('/api/windows'); } catch (e) {}
+  if (current !== w || ws) return;
+  const here = list && list.find(x => String(x.hwnd) === String(w.hwnd));
+  if (list && (!here || (w.process && here.process !== w.process))) relocate(prev, 0); else connect();
+}
+// La fenêtre n'est plus au même numéro : on retrouve la même (même programme, même titre, ou seul de son programme) ; sinon on réessaie un moment, puis on le dit
+async function relocate(prev, n) {
+  const w = current; if (!w || w.kind === 'browser') return;
+  closeStream(true); banner('searching'); $('status').textContent = '○ recherche de la fenêtre…';
+  let list = []; try { list = await api('/api/windows'); } catch (e) {}
+  if (current !== w) return;
+  const same = list.filter(x => x.process === w.process), alt = same.find(x => x.title === w.title) || (same.length === 1 ? same[0] : null);
+  if (alt) { banner(null); toast('Fenêtre retrouvée', 1500); openWindow({ ...alt, kind: 'window', key: alt.hwnd, fitted: false, size: w.size }); return; }
+  if (n < 6) { retry = setTimeout(() => relocate(prev, n + 1), 3000); return; }
+  banner(null); toast('Cette fenêtre n\'existe plus sur le PC : choisis-en une autre', 4500); closeView();
 }
 
 // La souris du PC n'est montrée qu'en mode Trackpad (repère du pavé) ; en mode tactile on touche directement l'image
-let lastCursor = null;
+// Le pointeur est dessiné ICI, sous le doigt, sans attendre le PC : on le déplace tout de suite de ce que le doigt a bougé, et on ne reprend
+// la position du PC (la vraie) que lorsque le doigt est immobile depuis un instant. Sa forme (flèche, lien, texte…) vient du PC.
+let lastCursor = null, localPos = null, lastTouch = 0, curShape = 'arrow', winSize = { w: 0, h: 0 };
+const SHAPES = {   // tracés 24 × 24 ; hx, hy : point qui clique ; rot : rotation
+  ibeam: { hx: 12, hy: 12, d: 'M8 3h8M8 21h8M12 3v18' },
+  hand: { hx: 10, hy: 3, d: 'M9 11V5a1.5 1.5 0 0 1 3 0v5.5M12 10.5a1.5 1.5 0 0 1 3 0V12M15 11.5a1.5 1.5 0 0 1 3 0V14c0 4-2 7-6 7s-5-2-6-4l-2-4a1.5 1.5 0 0 1 2.5-1.5L9 14' },
+  sizewe: { hx: 12, hy: 12, d: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4' },
+  sizens: { hx: 12, hy: 12, d: 'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4' },
+  sizenwse: { hx: 12, hy: 12, rot: 45, d: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4' },
+  sizenesw: { hx: 12, hy: 12, rot: -45, d: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4' },
+  sizeall: { hx: 12, hy: 12, d: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3' },
+  cross: { hx: 12, hy: 12, d: 'M12 3v18M3 12h18' },
+  no: { hx: 12, hy: 12, d: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6 6l12 12' },
+  wait: { hx: 12, hy: 12, spin: true, d: 'M12 3a9 9 0 1 0 9 9' },
+};
+const shapeImg = {};
+function shapeUrl(name) {   // contour sombre sous un trait blanc : lisible sur fond clair comme sombre
+  return shapeImg[name] || (shapeImg[name] = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'><path d='${SHAPES[name].d}' stroke='black' stroke-width='4.2' opacity='.75'/><path d='${SHAPES[name].d}' stroke='white' stroke-width='2'/></svg>`)}")`);
+}
 function drawCursor() {
-  const c = $('cursor');
-  if (!lastCursor || mode !== 'pad') { c.style.display = 'none'; return; }
-  c.style.display = 'block'; c.style.left = lastCursor.x * 100 + '%'; c.style.top = lastCursor.y * 100 + '%';
+  const c = $('cursor'), p = localPos || lastCursor, sh = SHAPES[curShape];
+  if (!p || mode !== 'pad' || curShape === 'hidden') { c.style.display = 'none'; return; }
+  c.style.display = 'block'; c.style.left = p.x * 100 + '%'; c.style.top = p.y * 100 + '%';
+  c.classList.toggle('sh', !!sh); c.classList.toggle('spin', !!(sh && sh.spin));
+  if (sh) { c.style.setProperty('--img', shapeUrl(curShape)); c.style.setProperty('--hx', sh.hx); c.style.setProperty('--hy', sh.hy); c.style.setProperty('--rot', (sh.rot || 0) + 'deg'); }
+}
+function movePointer(dx, dy) {   // le doigt a bougé de (dx, dy) pixels du PC : le pointeur suit aussitôt
+  const base = localPos || lastCursor; if (!base || !winSize.w) return;
+  localPos = { x: Math.min(1, Math.max(0, base.x + dx / winSize.w)), y: Math.min(1, Math.max(0, base.y + dy / winSize.h)) };
+  lastTouch = performance.now(); drawCursor();
+}
+function serverCursor(m) {   // position et forme réelles, envoyées par le PC
+  lastCursor = m.x === null ? null : m; if (m.shape) curShape = m.shape;
+  if (performance.now() - lastTouch > 250) localPos = null;   // le doigt est au repos : on s'aligne sur le PC
+  drawCursor();
 }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function key(...keys) { send({ t: 'key', keys }); }
@@ -1244,14 +1713,22 @@ function toggleDrag() {
   $('drag').classList.toggle('on', dragging);
 }
 
-// 1 doigt : déplace le curseur (accélération selon la vitesse) · tap : clic · 2 doigts : défilement · tap à 2 doigts : clic droit
+// 1 doigt : déplace le curseur (lent = précis, rapide = loin) · tap : clic · tap puis glisser : sélection · appui long : clic droit · 2 doigts : défilement
 const padArea = $('padArea'), fingers = new Map();
-let g = null, pend = { dx: 0, dy: 0 }, raf = 0;
+let g = null, pend = { dx: 0, dy: 0 }, raf = 0, lastTap = 0;
+let sens = Math.min(2.2, Math.max(.5, parseFloat(localStorage.getItem('rd_sens')) || 1));
+function setSens(v) { sens = v / 100; localStorage.setItem('rd_sens', sens); $('sens').value = v; $('sensVal').textContent = v + ' %'; }
+setSens(Math.round(sens * 100));
 function flushMove() { raf = 0; if (pend.dx || pend.dy) { send({ t: 'rmove', dx: pend.dx, dy: pend.dy }); pend = { dx: 0, dy: 0 }; } }
 padArea.addEventListener('pointerdown', e => {
   padArea.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
-  if (fingers.size === 1) g = { t: Date.now(), moved: 0, max: 1, acc: 0 }; else if (g) g.max = Math.max(g.max, fingers.size);
+  if (fingers.size === 1) {
+    const me = g = { t: Date.now(), moved: 0, max: 1, acc: 0, again: Date.now() - lastTap < 300, held: false, done: false };
+    me.timer = setTimeout(() => {   // doigt posé sans bouger : clic droit
+      if (g === me && me.max === 1 && me.moved < 14 && !dragging) { me.done = true; buzz('heavy'); send({ t: 'cclick', button: 'right' }); }
+    }, 550);
+  } else if (g) g.max = Math.max(g.max, fingers.size);
 });
 padArea.addEventListener('pointermove', e => {
   const p = fingers.get(e.pointerId); if (!p || !g) return;
@@ -1259,19 +1736,25 @@ padArea.addEventListener('pointermove', e => {
   p.x = e.clientX; p.y = e.clientY; p.t = now;
   g.moved += Math.abs(dx) + Math.abs(dy);
   if (fingers.size >= 2) {
-    g.acc += dy / fingers.size / 40;
+    g.acc += dy / fingers.size / 24;
     const n = Math.trunc(g.acc);
     if (n) { send({ t: 'cscroll', notches: n }); g.acc -= n; }
-  } else if (g.max === 1) {
-    const gain = 1.6 + Math.min(Math.hypot(dx, dy) / dt, 3) * 0.9;
-    pend.dx += dx * gain; pend.dy += dy * gain;
+  } else if (g.max === 1 && !g.done) {
+    if (g.again && !g.held && !dragging && g.moved > 6) { g.held = true; buzz('click'); send({ t: 'cdown', button: 'left' }); }
+    const gain = sens * (1 + Math.min(Math.hypot(dx, dy) / dt, 3));
+    pend.dx += dx * gain; pend.dy += dy * gain; movePointer(dx * gain, dy * gain);
     if (!raf) raf = requestAnimationFrame(flushMove);
   }
 });
 function padEnd(e) {
   fingers.delete(e.pointerId);
   if (fingers.size === 0 && g) {
-    if (g.moved < 8 && Date.now() - g.t < 300) { buzz(g.max >= 2 ? 'heavy' : 'click'); send({ t: 'cclick', button: g.max >= 2 ? 'right' : 'left' }); armKeyboard(); }
+    clearTimeout(g.timer);
+    if (g.held) { if (raf) { cancelAnimationFrame(raf); flushMove(); } send({ t: 'cup', button: 'left' }); }
+    else if (!g.done && g.moved < 14 && Date.now() - g.t < 300) {
+      buzz(g.max >= 2 ? 'heavy' : 'click'); send({ t: 'cclick', button: g.max >= 2 ? 'right' : 'left' }); armKeyboard();
+      lastTap = g.max >= 2 ? 0 : Date.now();
+    }
     g = null;
   }
 }

@@ -16,7 +16,7 @@ WORK, DIST = ROOT / "installer" / "work", ROOT / "installer" / "dist"
 PY_URL = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
 PY_SHA = "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b"
 SKIP = {"playwright", "pytest", "httpx"}   # navigateur intégré (retiré de l'interface) et tests
-FILES = ["run.py", "hover_pc.pyw", "LICENSE", "LICENCES-TIERCES.md"]
+FILES = ["run.py", "hover_pc.pyw", "secours.pyw", "LICENSE", "LICENCES-TIERCES.md"]
 
 
 def main() -> None:
@@ -57,6 +57,7 @@ def main() -> None:
         shutil.copy2(ROOT / name, out / name)
     for name in ("app", "static"):
         shutil.copytree(ROOT / name, out / name, ignore=shutil.ignore_patterns("__pycache__"))
+    (out / "VERSION").write_text(args[0], encoding="utf-8")   # lu par le diagnostic
     (out / "android" / "build").mkdir(parents=True)
     shutil.copy2(apk, out / "android" / "build" / "Hover.apk")
     # compilé d'avance (démarrage rapide), sans inscrire le chemin de ce PC dans les fichiers
@@ -65,7 +66,7 @@ def main() -> None:
     traces = [p for p in out.rglob("*") if p.is_file() and me and re.search(rb"Users[\\/]+" + re.escape(me), p.read_bytes(), re.I)]
     if traces:
         sys.exit(f"Chemins personnels dans le paquet : {traces[:5]}")
-    secrets = [p for p in out.rglob("*") if p.name in (".token", ".pin", ".devices.json") or p.suffix == ".keystore"]
+    secrets = [p for p in out.rglob("*") if p.name in (".token", ".pin", ".devices.json", ".windows.json", ".rotation.json") or p.suffix == ".keystore"]
     if secrets:
         sys.exit(f"Fichiers privés dans le paquet : {secrets}")
 

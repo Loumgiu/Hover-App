@@ -78,7 +78,7 @@ def encode(frame: Frame, max_width: int = 1600, quality: int = 85, size: tuple[i
     img = Image.frombuffer("RGB", (frame.width, frame.height), frame.bgra, "raw", "BGRX", 0, 1)
     size = size or output_size(frame, max_width)
     if size != (frame.width, frame.height):
-        img = img.resize(size, Image.BICUBIC if quality >= 80 else Image.BILINEAR)   # BICUBIC : bien plus net sur du texte réduit ; BILINEAR : plus rapide, en mouvement
+        img = img.resize(size, Image.LANCZOS if quality >= 80 else Image.BILINEAR)   # LANCZOS : le plus net sur du texte réduit ; BILINEAR : plus rapide, en mouvement
     buf = io.BytesIO()
     # qualité haute : couleurs non sous-échantillonnées (4:4:4), sinon le texte coloré bave
     img.save(buf, "JPEG", quality=quality, subsampling=0 if quality >= 80 else 2)

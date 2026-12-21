@@ -76,6 +76,7 @@ Type: filesandordirs; Name: "{app}\static"
 [Icons]
 Name: "{userprograms}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_pc.pyw"" {#Port}"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Associer un téléphone à ce PC"
 Name: "{userdesktop}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_pc.pyw"" {#Port}"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Associer un téléphone à ce PC"; Tasks: desktop
+Name: "{userprograms}\{#Name} - tout remettre comme avant"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\secours.pyw"""; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Remet l'écran à l'horizontale et les fenêtres à leur taille d'origine"
 Name: "{userstartup}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\run.py"" --port {#Port} --log hover.log"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Tasks: autostart
 
 [Run]

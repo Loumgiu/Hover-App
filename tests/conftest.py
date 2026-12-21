@@ -1,5 +1,15 @@
 import pytest
 
+
+@pytest.fixture(scope='session')
+def racine_tk():
+    """Une seule racine tkinter, cachée, pour toute la séance : en créer et détruire plusieurs dans le même processus fait échouer tkinter au hasard."""
+    import tkinter as tk
+    root = tk.Tk()
+    root.withdraw()
+    yield root
+    root.destroy()
+
 from app import pin
 from app.main import app
 

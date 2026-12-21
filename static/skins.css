@@ -24,13 +24,13 @@
 [data-sk] body:not(.appsTab) #head { padding: 0 20px; margin: 0; flex: none; }
 [data-sk] body:not(.appsTab) #msg:not(:empty) { padding: 8px 20px 0; }
 [data-sk] #msg:empty { display: none; }
-[data-sk] #settings, [data-sk] body.appsTab #home { padding-bottom: 32px; }
+[data-sk] #settings, [data-sk] #perf, [data-sk] body.appsTab #home { padding-bottom: 32px; }
 [data-sk] #skinHome { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 [data-sk] #skinHome .wait { margin: auto; color: var(--muted); }
 [data-sk] #head .icon { width: 44px; height: 44px; } [data-sk] #btnSet span { display: none; }
 [data-sk] #pc { font-size: 14px; } [data-sk] .card h3 { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); }
 [data-sk] .row span { font-size: 14px !important; } [data-sk] .letter { font-size: 14px; letter-spacing: 0; }
-[data-sk] #settings h2 { display: flex; align-items: center; gap: 12px; } [data-sk] #setBack { width: 44px; height: 44px; padding: 0 0 3px; font-size: 24px; line-height: 1; }
+[data-sk] #settings h2, [data-sk] #perf h2 { display: flex; align-items: center; gap: 12px; } [data-sk] #setBack, [data-sk] #perfBack { width: 44px; height: 44px; padding: 0 0 3px; font-size: 24px; line-height: 1; }
 [data-sk] .pic { background: center top / cover no-repeat; }
 [data-sk] button.primary, [data-sk] #keypad button.primary, [data-sk] #drag.on { color: var(--on-accent); }
 [data-sk] :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

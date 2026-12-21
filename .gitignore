@@ -14,6 +14,7 @@ hover.log.1
 .icons_cache/
 .favorites.json
 .rotation.json
+.windows.json
 .audio_mute.json
 android/build/
 android/hover.keystore

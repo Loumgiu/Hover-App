@@ -7,7 +7,7 @@ import time
 
 import uvicorn
 
-from app import auth, pin, tailnet
+from app import auth, logsafe, netopt, pin, tailnet
 
 
 def ask_pin(gate: pin.PinGate) -> None:
@@ -31,7 +31,7 @@ class Dated:
 
     def write(self, text: str) -> int:
         for line in text.splitlines(keepends=True):
-            self.file.write((time.strftime("%d/%m %H:%M:%S ") if self.fresh and line.strip() else "") + line)
+            self.file.write((time.strftime("%d/%m %H:%M:%S ") if self.fresh and line.strip() else "") + logsafe.mask(line))   # aucun secret dans le journal
             self.fresh = line.endswith("\n")
         return len(text)
 
@@ -46,6 +46,7 @@ def log_to(path: str) -> None:
             os.replace(path, path + ".1")
         except OSError:
             pass
+        logsafe.mask_file(path + ".1")
     sys.stdout = sys.stderr = Dated(open(path, "w", encoding="utf-8", buffering=1))
 
 
@@ -97,4 +98,5 @@ if __name__ == "__main__":
               + ("   (certificat valable pour le nom Tailscale seulement)" if a.https else ""))
     print(f"  Associer un téléphone (à ouvrir sur ce PC) :  http://127.0.0.1:{a.port}/pc")
     print()
+    netopt.enable_nodelay()   # les petits messages partent tout de suite (voir app/netopt.py)
     uvicorn.run("app.main:app", host=host, port=a.port, ws_ping_interval=10, ws_ping_timeout=10, **ssl)   # téléphone disparu : libéré en 20 s
