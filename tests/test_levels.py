@@ -28,6 +28,7 @@ def test_les_reglages_sont_bornes_et_le_son_coupe_par_hover_n_est_pas_touche(mon
 
 
 def test_un_ecran_momentanement_muet_garde_son_curseur(monkeypatch):
+    monkeypatch.setattr(pclevels, "_wmi", lambda value: None)
     answers = iter([50, None, None, 30])
     monkeypatch.setattr(pclevels, "_ddc", lambda value: next(answers))
     monkeypatch.setattr(pclevels, "_known", None)
@@ -51,3 +52,13 @@ def test_le_melangeur_regroupe_les_sessions_d_un_programme(monkeypatch):
     assert [r["name"] for r in rows] == ["Opera", "Sons du système"]
     assert (a.v, b.v, a.m, b.m, sys_.v) == (0.4, 0.4, 1, 1, 1.0)
     assert rows[0] == {"id": "opera.exe", "name": "Opera", "volume": 40, "muted": True}
+
+
+def test_portable_le_reglage_va_a_l_ecran_integre_sans_attendre(monkeypatch):
+    calls = []
+    monkeypatch.setattr(pclevels, "_wmi", lambda value: calls.append(value) or (value if value is not None else 70))
+    monkeypatch.setattr(pclevels, "_ddc", lambda value: None)
+    monkeypatch.setattr(pclevels, "_known", None)
+    monkeypatch.setattr(pclevels.time, "sleep", lambda s: (_ for _ in ()).throw(AssertionError("attente inutile")))
+    assert pclevels.brightness() == 70 and pclevels.brightness(30) == 30
+    assert calls == [None, 30]

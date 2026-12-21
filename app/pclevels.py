@@ -63,7 +63,7 @@ def _ddc(value: int | None) -> int | None:
 
 
 def _wmi(value: int | None) -> int | None:
-    """Écran intégré d'un portable."""
+    """Écran intégré d'un portable : Windows règle lui-même le rétroéclairage."""
     import comtypes
     import win32com.client
     try:
@@ -73,37 +73,44 @@ def _wmi(value: int | None) -> int | None:
     try:
         service = win32com.client.GetObject("winmgmts:root\\wmi")
         if value is None:
-            for item in service.ExecQuery("SELECT CurrentBrightness FROM WmiMonitorBrightness"):
+            for item in service.ExecQuery("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE"):
                 return int(item.CurrentBrightness)
             return None
-        for item in service.ExecQuery("SELECT * FROM WmiMonitorBrightnessMethods"):
-            item.WmiSetBrightness(1, value)
-            return value
-        return None
-    except Exception:
+        done = None
+        for item in service.ExecQuery("SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE"):
+            params = item.Methods_("WmiSetBrightness").InParameters.SpawnInstance_()
+            params.Timeout, params.Brightness = 0, value
+            item.ExecMethod_("WmiSetBrightness", params)
+            done = value
+        return done
+    except Exception as e:
+        log.info("[luminosité] réglage de l'écran intégré impossible (%s)", e)   # normal sur un PC fixe : pas d'écran intégré
         return None
 
 
 def brightness(value: int | None = None) -> int | None:
+    """Écran intégré (portable) et écrans externes : un réglage s'applique à tous ceux qui l'acceptent."""
     global _known
     with _lock:   # deux réglages en même temps sur le même câble se font échouer
-        tries = RETRIES if value is not None else 1 if _known is not None else 3
+        inner = _wmi(value)
+        # on n'insiste que sur un écran externe qui a déjà répondu : sinon chaque mouvement du curseur attendrait pour rien
+        tries = RETRIES if value is not None and _known is not None else 1 if _known is not None or inner is not None else 3
+        outer = None
         for attempt in range(tries):
             try:
-                found = _ddc(value)
+                outer = _ddc(value)
             except Exception:
                 log.info("[luminosité] DDC/CI indisponible", exc_info=True)
-                found = None
-            if found is not None:
-                _known = found
-                return found
+            if outer is not None:
+                _known = outer
+                break
             if attempt + 1 < tries:
                 time.sleep(PAUSE)
-        if _known is not None:   # écran externe connu mais occupé : on garde sa dernière valeur au lieu de le déclarer absent
-            if value is not None:
-                log.info("[luminosité] l'écran n'a pas pris le réglage %d %%", value)
-            return _known
-        return _wmi(value)
+        if inner is not None:
+            return inner
+        if outer is None and _known is not None and value is not None:
+            log.info("[luminosité] l'écran n'a pas pris le réglage %d %%", value)
+        return outer if outer is not None else _known
 
 
 def volume(value: int | None = None, muted: bool | None = None) -> tuple[int | None, bool]:
