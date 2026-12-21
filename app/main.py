@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocket
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import audio, auth, browser, browser_routes, capture, catalog, categories, devices, diagnostic, display, icons, inputs, pc_routes, pin, rtc, tailnet, telemetry, thumbs, uia, video, winapi, pclevels, perf
+from . import audio, auth, browser, browser_routes, capture, catalog, categories, devices, diagnostic, display, icons, inputs, pc_routes, pin, rtc, tailnet, telemetry, thumbs, uia, video, winapi, pclevels, perf, updater
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
@@ -22,11 +22,29 @@ async def lifespan(_app):
     if n := await asyncio.to_thread(winapi.restore_saved_windows):   # fenêtres restées au format du téléphone : on les remet
         print(f"[fenêtres] {n} fenêtre(s) remise(s) comme avant", flush=True)
     display.start_emergency_hotkey()
+    night = asyncio.create_task(_night_update())
     yield
+    night.cancel()
     await asyncio.to_thread(display.restore)
     await asyncio.to_thread(winapi.restore_saved_windows)
     await asyncio.to_thread(audio.BUS.shutdown)
     await _app.state.browser.shutdown()   # ferme proprement Edge à l'arrêt du serveur
+
+
+async def _night_update():
+    """Option « installer automatiquement la nuit » : entre 3 h et 5 h, une fois par nuit, si une version plus récente existe."""
+    done = None
+    while True:
+        await asyncio.sleep(1800)
+        try:
+            day = time.strftime("%Y-%m-%d")
+            if updater.load_state().get("auto") and done != day and updater.night_due(time.localtime()):
+                if (await asyncio.to_thread(updater.check, True))["available"]:
+                    done = day
+                    print("[mise à jour] installation de la nuit", flush=True)
+                    await asyncio.to_thread(updater.install)
+        except Exception as e:
+            print(f"[mise à jour] nuit : {e}", flush=True)
 
 
 app = FastAPI(title="Hover", lifespan=lifespan)
@@ -309,6 +327,35 @@ async def api_perf(request: Request):
     """Processeur, mémoire, carte graphique, disques et réseau du PC, à cet instant."""
     _require_token(request)
     return await asyncio.to_thread(perf.read)
+
+
+@app.get("/api/update")
+async def api_update(request: Request, force: bool = False):
+    """Version installée et dernière version publiée."""
+    _require_token(request)
+    return await asyncio.to_thread(updater.check, force)
+
+
+@app.post("/api/update/install")
+async def api_update_install(request: Request):
+    """Télécharge la dernière version, vérifie son empreinte et l'installe en silence : Hover redémarre tout seul."""
+    _require_token(request)
+    try:
+        version = await asyncio.to_thread(updater.install)
+    except (RuntimeError, ValueError) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=502, detail="Téléchargement impossible : réessaie dans un moment")
+    return {"installing": version}
+
+
+@app.post("/api/update/auto")
+async def api_update_auto(request: Request):
+    """Active ou coupe l'installation automatique de nuit (corps : {"on": bool})."""
+    _require_token(request)
+    body = await request.json()
+    await asyncio.to_thread(updater.save_state, auto=bool(body.get("on")))
+    return {"auto": bool(body.get("on"))}
 
 
 @app.get("/api/levels")

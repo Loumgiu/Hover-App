@@ -113,6 +113,8 @@
   .card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
   .seg { display: flex; background: var(--bg); border-radius: 12px; padding: 3px; gap: 3px; }
   .seg button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 10px; }
+  .row[hidden] { display: none !important; }
+  .seg-one { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 8px 14px; flex: none; } .seg-one.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .seg button.on { background: var(--card); box-shadow: var(--shadow); font-weight: 600; color: var(--accent); }
   .row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; }
   .row span:first-child { color: var(--muted); }
@@ -239,7 +241,7 @@
   .wm i { font-style: normal; }
   #fab svg { display: block; margin: auto; } #fab .x { display: none; }
 </style>
-<link rel="stylesheet" href="/static/skins.css?v=1.13.2">
+<link rel="stylesheet" href="/static/skins.css?v=1.14.0">
 </head>
 <body>
 
@@ -346,6 +348,13 @@
     <button style="width:100%;margin-bottom:10px" id="btnOut" hidden onclick="disconnect()">Déconnexion</button>
     <button style="width:100%" onclick="window.HoverApp && HoverApp.changeAddress()">Changer l'adresse de ce PC</button>
     <div class="row"><span style="font-size:12px">« Déconnexion » ramène à la liste de tes PC. Pour en ajouter un, ouvre Hover sur ce PC et scanne le QR code. L'interface se met à jour toute seule depuis le PC : pas besoin de réinstaller l'application.</span></div>
+  </div>
+  <div class="card" id="updCard"><h3>Mise à jour de Hover sur le PC</h3>
+    <div class="row"><span>Version installée</span><span id="updCur">…</span></div>
+    <div class="row" id="updMsg" style="font-size:13px"></div>
+    <button style="width:100%;margin-top:10px" id="updBtn" onclick="updateAction()">Rechercher une mise à jour</button>
+    <div class="row" id="updAutoRow"><span>Installer automatiquement la nuit (3 h à 5 h)</span><button class="seg-one" id="updAuto" onclick="updateAuto()"></button></div>
+    <div class="row"><span style="font-size:12px">La mise à jour est téléchargée depuis la page publique de Hover et vérifiée avant d'être installée. Hover redémarre tout seul sur le PC ; les téléphones associés sont conservés.</span></div>
   </div>
   <div class="card"><h3>Diagnostic</h3>
     <div class="seg"><button id="hudOff" onclick="setHud(false)">Masqué</button><button id="hudOn" onclick="setHud(true)">Tableau de mesures</button></div>
@@ -461,7 +470,7 @@
   </div>
 </div>
 
-<script src="/static/skins.js?v=1.13.2"></script>
+<script src="/static/skins.js?v=1.14.0"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // nécessaire à l'installation comme application
 // Navigateur mobile intégré (Edge en arrière-plan) : désactivé pour le moment. Mettre true pour le réactiver (le code serveur est conservé).
@@ -577,6 +586,31 @@ function drawHud() {
     `total ${v(s.total, ' ms')}  gigue ${v(s.jitter, ' ms')}  ping ${v(s.rtt, ' ms')}\n` +
     `${hqScale > 1.05 ? `image ×${hqScale.toFixed(1)} agrandie${hqOn ? ' (renforcée)' : ''}\n` : ''}${soundLag()}${s.capture} · ${s.encoder}${s.udp && s.udp.on ? ' · UDP' + (s.udp.dropped ? ' (' + s.udp.dropped + ' jetées)' : '') : ''}${s.regul ? ` · qualité ${s.regul.profile} ${s.regul.level}/${s.regul.levels - 1}` : ''}\n${ROUTE[s.route && s.route.kind] || '?'}${s.route && s.route.encrypted ? ' (chiffré)' : ''}`;
 }
+let upd = null;
+async function loadUpdate(force) {
+  try { upd = await api('/api/update' + (force ? '?force=true' : '')); } catch (e) { return; }
+  $('updCur').textContent = upd.current;
+  $('updMsg').textContent = !upd.installable ? 'Hover tourne depuis le dossier du projet : pas de mise à jour ici.' : upd.error ? upd.error
+    : upd.available ? `Version ${upd.latest} disponible.${upd.notes ? '\n' + upd.notes : ''}` : 'Hover est à jour.';
+  $('updMsg').style.whiteSpace = 'pre-line';
+  const b = $('updBtn'); b.disabled = !upd.installable; b.textContent = upd.available ? `Mettre à jour vers ${upd.latest}` : 'Rechercher une mise à jour';
+  $('updAuto').textContent = upd.auto ? 'Activé' : 'Désactivé'; $('updAuto').classList.toggle('on', upd.auto); $('updAutoRow').hidden = !upd.installable;
+}
+async function updateAction() {
+  const b = $('updBtn');
+  if (!upd || !upd.available) { b.textContent = 'Recherche…'; await loadUpdate(true); if (upd && !upd.available && !upd.error) toast('Hover est déjà à jour'); return; }
+  b.disabled = true; b.textContent = 'Téléchargement…';
+  try {
+    await api('/api/update/install', { method: 'POST' });
+    $('updMsg').textContent = 'Installation en cours : Hover redémarre sur le PC. Tu peux rester sur cette page, la connexion revient dans une minute.';
+    b.textContent = 'Installation…';
+    setTimeout(() => location.reload(), 70000);
+  } catch (e) { toast(e.message, 5000); b.disabled = false; await loadUpdate(false); }
+}
+async function updateAuto() {
+  try { await api('/api/update/auto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !(upd && upd.auto) }) }); } catch (e) { toast(e.message); }
+  loadUpdate(false);
+}
 async function copyDiagnostic() {
   const b = $('diagBtn');
   try {
@@ -643,7 +677,7 @@ function goTab(t) {
   if (t === 'settings') {
     stopTimer(); show('settings');
     $('setHost').textContent = PC_HOST; $('setNet').textContent = IS_TAILNET ? 'Tailscale (chiffré)' : 'Réseau local (HTTP)';
-    setTheme(document.documentElement.dataset.theme || 'light'); return;
+    setTheme(document.documentElement.dataset.theme || 'light'); loadUpdate(false); return;
   }
   if (!lastWin) { $('msg').style.color = ''; $('msg').textContent = "Ouvre d'abord une fenêtre ou un onglet."; return; }
   const w = lastWin;

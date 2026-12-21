@@ -21,3 +21,4 @@ android/hover.keystore
 installer/work/
 installer/dist/
 public/
+.update.json
