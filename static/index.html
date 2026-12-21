@@ -138,14 +138,25 @@
                transform: translate(calc(var(--hx) * -1px), calc(var(--hy) * -1px)) rotate(var(--rot, 0deg)); transform-origin: calc(var(--hx) * 1px) calc(var(--hy) * 1px); }
   #cursor.sh.spin { animation: spinCursor .9s linear infinite; }
   @keyframes spinCursor { to { transform: translate(calc(var(--hx) * -1px), calc(var(--hy) * -1px)) rotate(360deg); } }
-  #pad { display: none; height: 44dvh; gap: 8px; padding: 0 8px 8px; grid-template-columns: 1fr 56px; grid-template-rows: 1fr 52px; }
+  #pad { display: none; height: 44dvh; gap: 10px; padding: 2px 12px 12px; grid-template-columns: 1fr 50px; grid-template-rows: 1fr 56px; }
   #view.pad #pad { display: grid; }
-  #padArea, #scrollStrip { touch-action: none; border: 1px solid var(--line); border-radius: 14px; background: var(--field); user-select: none; position: relative; }
-  #padArea::after { content: 'Glisse : bouger\A Tape : clic · 2 doigts : défiler\A Tape puis glisse : sélectionner\A Appui long : clic droit'; white-space: pre; text-align: center; font-size: 13px; line-height: 1.7; position: absolute; inset: 0; display: grid; place-items: center; color: var(--pad-hint); pointer-events: none; }
-  #scrollStrip::after { content: '⇅'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--pad-hint); pointer-events: none; }
-  #padBtns { grid-column: 1 / 3; display: flex; gap: 8px; }
-  #padBtns button { flex: 1; }
-  #drag.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  /* surface tactile : fond quadrillé de points, halo sous le doigt */
+  #padArea, #scrollStrip { touch-action: none; user-select: none; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 24px; background-color: var(--field);
+                           box-shadow: inset 0 2px 10px rgba(0, 0, 0, .18), 0 1px 0 rgba(255, 255, 255, .05); }
+  #padArea { background-image: radial-gradient(circle at var(--tx, 50%) var(--ty, 50%), color-mix(in srgb, var(--accent) 0%, transparent) 0, transparent 0), radial-gradient(var(--pad-hint) 1px, transparent 1.3px); background-size: auto, 22px 22px; background-position: 0 0, center; transition: background-color .2s; }
+  #padArea.touching { background-image: radial-gradient(circle 110px at var(--tx) var(--ty), color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%), radial-gradient(var(--pad-hint) 1px, transparent 1.3px); }
+  #padArea::after { content: 'Glisse pour bouger  ·  Tape pour cliquer\A Deux doigts pour défiler  ·  Appui long : clic droit'; white-space: pre; text-align: center; font-size: 12.5px; line-height: 1.9; letter-spacing: .1px; position: absolute; inset: auto 0 18px; color: var(--muted); opacity: .8; pointer-events: none; transition: opacity .6s; }
+  #pad.used #padArea::after { opacity: 0; }
+  /* rail de défilement */
+  #scrollStrip { border-radius: 25px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%237d8aa5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 8l6-6 6 6'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%237d8aa5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center 18px, center calc(100% - 18px); }
+  #scrollStrip::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 54px; margin: -27px 0 0 -3px; border-radius: 3px; background: var(--pad-hint); opacity: .9; }
+  #scrollStrip.touching::after { background: var(--accent); }
+  /* les trois boutons forment une seule barre, comme ceux d'un vrai pavé */
+  #padBtns { grid-column: 1 / 3; display: flex; gap: 0; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; background: var(--btn); box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+  #padBtns button { flex: 1; border: 0; border-radius: 0; background: none; box-shadow: none; font-weight: 600; font-size: 15px; padding: 0 4px; }
+  #padBtns button + button { border-left: 1px solid var(--line); }
+  #padBtns button:active { background: var(--btn-active); }
+  #drag { flex: 1.1 !important; } #drag.on { background: var(--accent); color: #fff; }
   #keys { display: flex; gap: 6px; padding: 8px; overflow-x: auto; }
   #keys button { flex: none; padding: 10px 12px; }
   #kbCap { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
@@ -169,8 +180,20 @@
                             border-radius: 18px; box-shadow: var(--shadow); }
   #fsMenu button { padding: 12px 4px; font-size: 14px; line-height: 1.15; min-height: 52px; min-width: 0; overflow-wrap: anywhere; }
   @media (orientation: landscape) and (max-height: 520px) {
-    #view.pad #pad { display: none; }
+    /* à l'horizontale, le pavé tient dans une colonne à droite (environ 1/4 de l'écran) : l'image garde presque toute sa place */
+    #view.pad.on { display: grid; grid-template-columns: minmax(0, 1fr) clamp(210px, 26vw, 300px); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+    #view.pad #bar { grid-column: 1; grid-row: 1; } #view.pad #browserBar { grid-column: 1; grid-row: 2; }
+    #view.pad #stage { grid-column: 1; grid-row: 3; min-height: 0; } #view.pad #keys { grid-column: 1; grid-row: 4; }
+    #view.pad #pad { grid-column: 2; grid-row: 1 / 5; height: auto; min-height: 0; padding: 10px 12px 10px 2px; grid-template-columns: 1fr 44px; grid-template-rows: 1fr 52px; gap: 8px; }
+    #padBtns button { font-size: 13px; } #padBtns .lg { display: none; }
+    #padArea::after { content: 'Glisse · Tape · 2 doigts\A Appui long : clic droit'; font-size: 11px; inset: auto 6px 12px; line-height: 1.8; }
+    #scrollStrip { border-radius: 22px; }
     #fsMenu button { padding: 8px 4px; min-height: 44px; }
+  }
+  /* en portrait, sur le bureau entier : l'image prend sa hauteur exacte et le pavé occupe tout le reste (plus de bande noire entre les deux) */
+  @media (orientation: portrait) {
+    #view.pad.desk #stage { flex: none; height: var(--deskH, auto); }
+    #view.pad.desk #pad { flex: 1; height: auto; min-height: 26dvh; }
   }
   #view.br #wSize, #view.br #wFull, #view.br #fsPad, #view.br #fsSize { display: none; }
   #wSize.on, #fsSize.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
@@ -241,7 +264,7 @@
   .wm i { font-style: normal; }
   #fab svg { display: block; margin: auto; } #fab .x { display: none; }
 </style>
-<link rel="stylesheet" href="/static/skins.css?v=1.14.0">
+<link rel="stylesheet" href="/static/skins.css?v=1.14.2">
 </head>
 <body>
 
@@ -430,9 +453,9 @@
     <div id="padArea"></div>
     <div id="scrollStrip"></div>
     <div id="padBtns">
-      <button onclick="send({t:'cclick',button:'left'})">Clic gauche</button>
+      <button onclick="send({t:'cclick',button:'left'})"><span class="lg">Clic </span>gauche</button>
       <button id="drag" onclick="toggleDrag()">Glisser</button>
-      <button onclick="send({t:'cclick',button:'right'})">Clic droit</button>
+      <button onclick="send({t:'cclick',button:'right'})"><span class="lg">Clic </span>droit</button>
     </div>
   </div>
   <input id="kbCap" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-hidden="true" tabindex="-1">
@@ -470,7 +493,7 @@
   </div>
 </div>
 
-<script src="/static/skins.js?v=1.14.0"></script>
+<script src="/static/skins.js?v=1.14.2"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // nécessaire à l'installation comme application
 // Navigateur mobile intégré (Edge en arrière-plan) : désactivé pour le moment. Mettre true pour le réactiver (le code serveur est conservé).
@@ -1188,6 +1211,7 @@ function layoutStage() {
   if (Math.abs(cw - w * dpr) / (w * dpr) < 0.04) w = cw / dpr;   // l'image a déjà la bonne taille : un pixel d'image pour un pixel d'écran
   if ($('wrap').style.width !== w + 'px') hqHide();
   $('wrap').style.width = w + 'px';
+  $('view').style.setProperty('--deskH', Math.round(Math.min(innerWidth * ch / cw, innerHeight * .62)) + 'px');
   clearTimeout(viewTimer); viewTimer = setTimeout(() => {
     if (!current || current.kind === 'browser' || !ws || ws.readyState !== 1) return;
     const px = Math.round($('wrap').getBoundingClientRect().width * dpr / 2) * 2;
@@ -1833,6 +1857,13 @@ function toggleDrag() {
 
 // 1 doigt : déplace le curseur (lent = précis, rapide = loin) · tap : clic · tap puis glisser : sélection · appui long : clic droit · 2 doigts : défilement
 const padArea = $('padArea'), fingers = new Map();
+// halo sous le doigt (surface et rail) ; les consignes s'effacent dès le premier geste
+for (const el of [padArea, $('scrollStrip')]) {
+  const glow = e => { const r = el.getBoundingClientRect(); el.style.setProperty('--tx', (e.clientX - r.left) + 'px'); el.style.setProperty('--ty', (e.clientY - r.top) + 'px'); };
+  el.addEventListener('pointerdown', e => { glow(e); el.classList.add('touching'); $('pad').classList.add('used'); }, { passive: true });
+  el.addEventListener('pointermove', e => { if (el.classList.contains('touching')) glow(e); }, { passive: true });
+  for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, () => { if (!fingers.size) el.classList.remove('touching'); }, { passive: true });
+}
 let g = null, pend = { dx: 0, dy: 0 }, raf = 0, lastTap = 0;
 let sens = Math.min(2.2, Math.max(.5, parseFloat(localStorage.getItem('rd_sens')) || 1));
 function setSens(v) { sens = v / 100; localStorage.setItem('rd_sens', sens); $('sens').value = v; $('sensVal').textContent = v + ' %'; }
