@@ -200,3 +200,4 @@
 [data-skin="machine"] body:not(.appsTab) #btnPcs { margin-right: 14px; }
 [data-skin="affiche"] #pc { max-width: 31vw; }
 [data-sk] #wakeBar { margin: 0 20px 12px; }
+[data-sk] #updBanner { width: calc(100% - 40px); margin: 0 20px 12px; }

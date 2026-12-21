@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -21,6 +22,8 @@ ASSET = "Hover-Setup.exe"
 STATE = ROOT / ".update.json"
 CHECK_EVERY = 6 * 3600
 _cache: dict = {"at": -1e9, "info": None}
+_progress: dict = {"phase": "idle", "done": 0, "total": 0, "version": None, "error": None}   # phase : idle, download, verify, install, error
+_run_lock = threading.Lock()
 
 
 def parse_version(text: str) -> tuple[int, ...] | None:
@@ -88,16 +91,19 @@ def check(force: bool = False) -> dict:
     newer = bool(info and cur and parse_version(info["version"]) > parse_version(cur))
     return {"current": cur or "développement", "installable": cur is not None, "latest": info["version"] if info else None,
             "available": newer, "notes": info["notes"] if newer else "", "size": info["size"] if newer else 0,
-            "auto": bool(load_state().get("auto")), "error": error}
+            "auto": bool(load_state().get("auto")), "error": error, "progress": dict(_progress)}
 
 
 def download(info: dict, dest: Path) -> None:
     req = urllib.request.Request(info["url"], headers={"User-Agent": "Hover-updater"})
     h = hashlib.sha256()
+    _progress.update(phase="download", done=0, total=info.get("size") or 0)
     with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
-        while chunk := r.read(1 << 20):
+        while chunk := r.read(1 << 18):
             h.update(chunk)
             f.write(chunk)
+            _progress["done"] += len(chunk)
+    _progress["phase"] = "verify"
     if h.hexdigest() != info["sha256"]:
         dest.unlink(missing_ok=True)
         raise ValueError("Le fichier téléchargé ne correspond pas à l'empreinte annoncée : installation annulée")
@@ -111,9 +117,11 @@ def install() -> str:
     if not state["available"] or not _cache["info"]:
         raise RuntimeError("Hover est déjà à jour")
     info = _cache["info"]
+    _progress.update(phase="download", done=0, total=info.get("size") or 0, version=info["version"], error=None)
     folder = Path(tempfile.mkdtemp(prefix="hover-maj-"))
     exe = folder / ASSET
     download(info, exe)
+    _progress["phase"] = "install"
     flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     args = [str(exe), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
     try:
@@ -121,6 +129,21 @@ def install() -> str:
     except OSError:   # Windows refuse de sortir du « job » du parent : on lance sans
         subprocess.Popen(args, creationflags=flags, close_fds=True)
     return info["version"]
+
+
+def install_in_background() -> None:
+    """Lance l'installation sans bloquer : l'avancement se lit dans check()['progress']."""
+    if not _run_lock.acquire(blocking=False):
+        raise RuntimeError("Une mise à jour est déjà en cours")
+
+    def run():
+        try:
+            install()
+        except Exception as e:
+            _progress.update(phase="error", error=str(e) if isinstance(e, (RuntimeError, ValueError)) else "Téléchargement impossible : réessaie dans un moment")
+        finally:
+            _run_lock.release()
+    threading.Thread(target=run, daemon=True).start()
 
 
 def night_due(now: time.struct_time) -> bool:

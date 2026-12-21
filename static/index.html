@@ -255,6 +255,14 @@
   #lkPwd { padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--field); color: inherit; font-size: 16px; }
   .lkBig { padding: 16px; font-size: 17px; font-weight: 700; border-radius: 16px; background: var(--accent); border-color: var(--accent); color: #fff; }
   .lkRemember { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); }
+  #updBanner { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; text-align: left; background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent-text); font-weight: 600; }
+  #updBanner[hidden] { display: none; } #updBanner small { display: block; font-weight: 400; opacity: .85; } #updBanner b { background: var(--accent); color: #fff; border-radius: 12px; padding: 7px 12px; font-size: 13px; white-space: nowrap; }
+  #head .icon.dot { position: relative; } #head .icon.dot::after { content: ""; position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #ff6a4d; border: 2px solid var(--bg); }
+  #updProg { margin-top: 10px; } #updProg[hidden] { display: none; } #updProg .bar { height: 12px; border-radius: 6px; background: var(--field); border: 1px solid var(--line); overflow: hidden; }
+  #updFill { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--accent); transition: width .35s ease; }
+  #updFill.wait { width: 100% !important; background: repeating-linear-gradient(110deg, var(--accent) 0 14px, color-mix(in srgb, var(--accent) 55%, transparent) 14px 28px); background-size: 56px 100%; animation: updSlide 1s linear infinite; }
+  @keyframes updSlide { to { background-position: 56px 0; } }
+  #updProgTxt { margin-top: 6px; font-size: 13px; color: var(--muted); }
   #wakeBar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; } #wakeBar[hidden] { display: none; }
   #wakeBar button { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; justify-content: center; padding: 12px 14px; border-radius: 16px; font-weight: 600; }
   #wakeBar button.sent { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
@@ -278,7 +286,7 @@
   .wm i { font-style: normal; }
   #fab svg { display: block; margin: auto; } #fab .x { display: none; }
 </style>
-<link rel="stylesheet" href="/static/skins.css?v=1.15.1">
+<link rel="stylesheet" href="/static/skins.css?v=1.16.0">
 </head>
 <body>
 
@@ -305,6 +313,7 @@
     <button class="icon" id="btnSet" onclick="goTab('settings')" aria-label="Réglages"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span>Réglages</span></button>
   </div>
   <button id="deskBtn" onclick="openDesktop()"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg><span><b>Bureau du PC</b><small>Tout l'écran, comme devant l'ordinateur</small></span></button>
+  <button id="updBanner" hidden onclick="goTab('settings'); setTimeout(() => $('updCard').scrollIntoView({ behavior: 'smooth' }), 250)"><span id="updBannerTxt"></span><b>Mettre à jour</b></button>
   <div id="wakeBar" hidden></div>
   <div id="levels">
     <button id="levelsHead" onclick="toggleLevels()" aria-expanded="false" aria-controls="levelsBody"><span>Son et luminosité</span><em id="levelsSum"></em><i></i></button>
@@ -397,6 +406,7 @@
   <div class="card" id="updCard"><h3>Mise à jour de Hover sur le PC</h3>
     <div class="row"><span>Version installée</span><span id="updCur">…</span></div>
     <div class="row" id="updMsg" style="font-size:13px"></div>
+    <div id="updProg" hidden><div class="bar"><i id="updFill"></i></div><div id="updProgTxt"></div></div>
     <button style="width:100%;margin-top:10px" id="updBtn" onclick="updateAction()">Rechercher une mise à jour</button>
     <div class="row" id="updAutoRow"><span>Installer automatiquement la nuit (3 h à 5 h)</span><button class="seg-one" id="updAuto" onclick="updateAuto()"></button></div>
     <div class="row"><span style="font-size:12px">La mise à jour est téléchargée depuis la page publique de Hover et vérifiée avant d'être installée. Hover redémarre tout seul sur le PC ; les téléphones associés sont conservés.</span></div>
@@ -525,7 +535,7 @@
   </div>
 </div>
 
-<script src="/static/skins.js?v=1.15.1"></script>
+<script src="/static/skins.js?v=1.16.0"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // nécessaire à l'installation comme application
 // Navigateur mobile intégré (Edge en arrière-plan) : désactivé pour le moment. Mettre true pour le réactiver (le code serveur est conservé).
@@ -681,6 +691,7 @@ async function lockSend() {
 async function lockNow() { try { await LOCK_API('now'); toast('Déverrouillage…', 2500); setTimeout(checkLock, 1500); setTimeout(checkLock, 4000); } catch (e) { toast(e.message, 4500); } }
 async function lockForget() { try { await LOCK_API('forget'); toast('Code oublié sur ce PC'); lockInfo.has_secret = false; lockUi(); } catch (e) { toast(e.message); } }
 $('lkPwd').addEventListener('keydown', e => { if (e.key === 'Enter') lockSend(); });
+setInterval(() => { if (!document.hidden && !updWatch) loadUpdate(false); }, 600000);
 setInterval(checkLock, 3000); setTimeout(checkLock, 1200);
 let wakeInfo = { code: '', targets: [] };
 async function loadWake() {
@@ -713,25 +724,47 @@ async function addWake() {
   catch (e) { toast(e.message, 4500); }
 }
 let upd = null;
-async function loadUpdate(force) {
-  try { upd = await api('/api/update' + (force ? '?force=true' : '')); } catch (e) { return; }
+let updWatch = 0, updFrom = '';
+function showUpdate() {
+  if (!upd) return;
   $('updCur').textContent = upd.current;
+  const pr = upd.progress || {}, busy = ['download', 'verify', 'install'].includes(pr.phase);
   $('updMsg').textContent = !upd.installable ? 'Hover tourne depuis le dossier du projet : pas de mise à jour ici.' : upd.error ? upd.error
-    : upd.available ? `Version ${upd.latest} disponible.${upd.notes ? '\n' + upd.notes : ''}` : 'Hover est à jour.';
+    : pr.phase === 'error' ? pr.error : upd.available ? `Version ${upd.latest} disponible.${upd.notes ? '\n' + upd.notes : ''}` : 'Hover est à jour.';
   $('updMsg').style.whiteSpace = 'pre-line';
-  const b = $('updBtn'); b.disabled = !upd.installable; b.textContent = upd.available ? `Mettre à jour vers ${upd.latest}` : 'Rechercher une mise à jour';
+  const b = $('updBtn'); b.disabled = !upd.installable || busy; b.textContent = busy ? 'Mise à jour en cours…' : upd.available ? `Mettre à jour vers ${upd.latest}` : 'Rechercher une mise à jour';
   $('updAuto').textContent = upd.auto ? 'Activé' : 'Désactivé'; $('updAuto').classList.toggle('on', upd.auto); $('updAutoRow').hidden = !upd.installable;
+  $('updProg').hidden = !busy; const fill = $('updFill');
+  if (busy) {
+    const mb = n => (n / 1048576).toFixed(n > 10485760 ? 0 : 1), pct = pr.total ? Math.min(100, Math.round(pr.done * 100 / pr.total)) : 0;
+    fill.classList.toggle('wait', pr.phase !== 'download'); fill.style.width = pct + '%';
+    $('updProgTxt').textContent = pr.phase === 'download' ? `Téléchargement : ${pct} % (${mb(pr.done)} sur ${mb(pr.total)} Mo)` : pr.phase === 'verify' ? 'Vérification du fichier…' : 'Installation : Hover redémarre sur le PC, la page se rouvrira toute seule…';
+  }
+  // pastille sur le bouton Réglages et bandeau sur l'accueil quand une version est disponible
+  const news = !!(upd.installable && upd.available);
+  $('btnSet').classList.toggle('dot', news); $('updBanner').hidden = !news || busy;
+  $('updBannerTxt').innerHTML = news ? `Mise à jour disponible<small>Version ${upd.latest} (installée : ${upd.current})</small>` : '';
+}
+async function loadUpdate(force) {
+  try { upd = await api('/api/update' + (force ? '?force=true' : '')); } catch (e) { return false; }
+  showUpdate(); return true;
+}
+function watchUpdate() {   // suit l'avancement ; pendant le redémarrage le PC ne répond plus, puis revient avec la nouvelle version
+  clearInterval(updWatch); let silent = 0;
+  updWatch = setInterval(async () => {
+    const ok = await loadUpdate(false);
+    if (!ok) { silent++; $('updProg').hidden = false; $('updFill').classList.add('wait'); $('updProgTxt').textContent = 'Redémarrage de Hover sur le PC…'; return; }
+    if (silent && upd.current !== updFrom) { clearInterval(updWatch); location.reload(); return; }
+    const ph = (upd.progress || {}).phase;
+    if (ph === 'error' || (ph === 'idle' && !silent)) clearInterval(updWatch);
+  }, 700);
 }
 async function updateAction() {
   const b = $('updBtn');
   if (!upd || !upd.available) { b.textContent = 'Recherche…'; await loadUpdate(true); if (upd && !upd.available && !upd.error) toast('Hover est déjà à jour'); return; }
-  b.disabled = true; b.textContent = 'Téléchargement…';
-  try {
-    await api('/api/update/install', { method: 'POST' });
-    $('updMsg').textContent = 'Installation en cours : Hover redémarre sur le PC. Tu peux rester sur cette page, la connexion revient dans une minute.';
-    b.textContent = 'Installation…';
-    setTimeout(() => location.reload(), 70000);
-  } catch (e) { toast(e.message, 5000); b.disabled = false; await loadUpdate(false); }
+  b.disabled = true; updFrom = upd.current;
+  try { await api('/api/update/install', { method: 'POST' }); upd.progress = { phase: 'download', done: 0, total: 0 }; showUpdate(); watchUpdate(); }
+  catch (e) { toast(e.message, 5000); await loadUpdate(false); }
 }
 async function updateAuto() {
   try { await api('/api/update/auto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !(upd && upd.auto) }) }); } catch (e) { toast(e.message); }
@@ -986,7 +1019,7 @@ function appName(w) { if (w.kind === 'browser') return w.mobile ? 'Navigateur mo
 async function startHome() {
   show('home'); if (homeTab === 'run') Skin.wait(); if (BROWSER_ON) loadShortcuts();
   $('search').value = ''; filter = 'Tout'; loadApps();
-  loadLevels(); loadWake();
+  loadLevels(); loadWake(); loadUpdate(false);
   await refresh(true);
   stopTimer(); timer = setInterval(() => { refresh(false); if ($('home').classList.contains('on') && !document.hidden) loadLevels(); }, 5000);
 }

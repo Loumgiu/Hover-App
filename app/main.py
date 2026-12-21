@@ -331,7 +331,7 @@ async def api_perf(request: Request):
 
 @app.get("/api/update")
 async def api_update(request: Request, force: bool = False):
-    """Version installée et dernière version publiée."""
+    """Version installée, dernière version publiée et avancement d'une installation en cours."""
     _require_token(request)
     return await asyncio.to_thread(updater.check, force)
 
@@ -341,12 +341,10 @@ async def api_update_install(request: Request):
     """Télécharge la dernière version, vérifie son empreinte et l'installe en silence : Hover redémarre tout seul."""
     _require_token(request)
     try:
-        version = await asyncio.to_thread(updater.install)
-    except (RuntimeError, ValueError) as e:
+        await asyncio.to_thread(updater.install_in_background)
+    except RuntimeError as e:
         raise HTTPException(status_code=409, detail=str(e))
-    except Exception:
-        raise HTTPException(status_code=502, detail="Téléchargement impossible : réessaie dans un moment")
-    return {"installing": version}
+    return {"started": True}
 
 
 @app.post("/api/update/auto")

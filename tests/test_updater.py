@@ -87,3 +87,29 @@ def test_option_de_nuit(monkeypatch, tmp_path):
     updater.save_state(auto=True)
     assert updater.load_state()["auto"] is True
     assert updater.night_due(time.struct_time((2026, 1, 1, 4, 0, 0, 0, 1, 0))) and not updater.night_due(time.struct_time((2026, 1, 1, 14, 0, 0, 0, 1, 0)))
+
+
+def test_avancement_du_telechargement(monkeypatch, tmp_path):
+    donnees = b"x" * 700000
+
+    class R:
+        def __init__(self): self.d = donnees
+        def read(self, n): d, self.d = self.d[:n], self.d[n:]; return d
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    monkeypatch.setattr(updater.urllib.request, "urlopen", lambda *a, **k: R())
+    updater.download({"url": URL, "sha256": hashlib.sha256(donnees).hexdigest(), "size": len(donnees)}, tmp_path / "x.exe")
+    assert updater._progress["done"] == len(donnees) and updater._progress["total"] == len(donnees) and updater._progress["phase"] == "verify"
+
+
+def test_installation_en_arriere_plan_signale_l_erreur(monkeypatch):
+    import time
+    monkeypatch.setattr(updater, "install", lambda: (_ for _ in ()).throw(RuntimeError("Hover est déjà à jour")))
+    updater.install_in_background()
+    for _ in range(50):
+        if updater._progress["phase"] == "error":
+            break
+        time.sleep(0.02)
+    assert updater._progress["phase"] == "error" and "déjà à jour" in updater._progress["error"]
+    assert updater._run_lock.acquire(blocking=False)   # le verrou est bien rendu
+    updater._run_lock.release()
