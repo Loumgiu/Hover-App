@@ -16,7 +16,7 @@ WORK, DIST = ROOT / "installer" / "work", ROOT / "installer" / "dist"
 PY_URL = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
 PY_SHA = "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b"
 SKIP = {"playwright", "pytest", "httpx"}   # navigateur intégré (retiré de l'interface) et tests
-FILES = ["run.py", "hover_pc.pyw", "secours.pyw", "activer-reveil.ps1", "activer-deverrouillage.ps1", "LICENSE", "LICENCES-TIERCES.md"]
+FILES = ["run.py", "hover_pc.pyw", "hover_tray.pyw", "secours.pyw", "activer-reveil.ps1", "activer-deverrouillage.ps1", "LICENSE", "LICENCES-TIERCES.md"]
 
 
 def main() -> None:

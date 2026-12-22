@@ -108,6 +108,22 @@
   #tabs button.on { color: var(--accent); font-weight: 600; }
   #tabs button.off { opacity: .45; }
   /* Paramètres */
+  /* Réglages : un sommaire, puis une page par thème */
+  #settings:not([data-page]) .card { display: none !important; } #settings[data-page] #setHub { display: none; }
+  #settings[data-page="look"] .card:not([data-p="look"]), #settings[data-page="video"] .card:not([data-p="video"]), #settings[data-page="touch"] .card:not([data-p="touch"]),
+  #settings[data-page="pc"] .card:not([data-p="pc"]), #settings[data-page="update"] .card:not([data-p="update"]), #settings[data-page="pcs"] .card:not([data-p="pcs"]),
+  #settings[data-page="about"] .card:not([data-p="about"]) { display: none !important; }
+  #setHub { display: grid; gap: 14px; }
+  .setGroup { background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); }
+  .setRow { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 0; border-radius: 0; background: none; text-align: left; box-shadow: none; position: relative; }
+  .setRow + .setRow { border-top: 1px solid var(--line); }
+  .setRow > i { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+  .setRow > span { flex: 1; min-width: 0; } .setRow b { display: block; font-size: 16px; font-weight: 600; } .setRow small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setRow em { font-style: normal; color: var(--muted); font-size: 22px; } .setRow.dot::after { content: ""; position: absolute; left: 44px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #ff6a4d; border: 2px solid var(--card); }
+  .card h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .qm { flex: none; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--field); }
+  .hint { display: none; margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); } .card.help .hint { display: block; } .hint b { color: var(--text); font-weight: 600; }
+  details.adv { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; } details.adv summary { cursor: pointer; color: var(--muted); font-size: 14px; list-style: none; } details.adv summary::before { content: "▸ "; } details.adv[open] summary::before { content: "▾ "; }
   #settings h2, #perf h2 { margin: 0 0 14px; font-size: 22px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 12px; }
   .card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
@@ -286,7 +302,7 @@
   .wm i { font-style: normal; }
   #fab svg { display: block; margin: auto; } #fab .x { display: none; }
 </style>
-<link rel="stylesheet" href="/static/skins.css?v=1.16.0">
+<link rel="stylesheet" href="/static/skins.css?v=1.17.0">
 </head>
 <body>
 
@@ -345,83 +361,89 @@
 </div>
 
 <div id="settings" class="screen">
-  <h2><button id="setBack" onclick="goTab('home')" aria-label="Retour à l'accueil">‹</button>Paramètres</h2>
-  <div class="card"><h3>Style de l'application</h3><div id="skinPick"></div></div>
-  <div class="card" id="themeCard"><h3>Apparence</h3>
+  <h2><button id="setBack" onclick="setBackClick()" aria-label="Retour">‹</button><span id="setTitle">Réglages</span></h2>
+  <div id="setHub"></div>
+
+  <div class="card" data-p="look"><h3>Style de l'application</h3><div id="skinPick"></div></div>
+  <div class="card" id="themeCard" data-p="look"><h3>Apparence</h3>
     <div class="seg"><button id="thLight" onclick="setTheme('light')">Clair</button><button id="thDark" onclick="setTheme('dark')">Sombre</button></div>
   </div>
-  <div class="card"><h3>Fenêtres du PC</h3>
-    <div class="seg"><button id="afOn" onclick="setAutoFit(true)">Adaptées au téléphone</button><button id="afOff" onclick="setAutoFit(false)">Taille d'origine</button></div>
-    <div class="row"><span style="font-size:12px">À l'ouverture, la fenêtre prend la forme de l'écran ; en partant, elle retrouve sa taille.</span></div>
-  </div>
-  <div class="card"><h3>Qualité de l'image</h3>
+
+  <div class="card" data-p="video"><h3>Qualité de l'image <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
     <div class="seg"><button id="iqFluide" onclick="setImgQuality('fluide')">Fluide</button><button id="iqNette" onclick="setImgQuality('nette')">Nette</button></div>
     <div class="seg" style="margin-top:8px"><button id="hqOff" onclick="setHq(false)">Texte normal</button><button id="hqOn" onclick="setHq(true)">Texte renforcé</button></div>
-    <div class="row"><span style="font-size:12px">« Renforcé » agrandit l'image fixe avec un meilleur filtre et affine les contours quand la fenêtre du PC est plus petite que ton écran (c'est presque toujours le cas en portrait). Sans effet sur la vidéo en mouvement.</span></div>
-    <div class="row"><span style="font-size:12px">« Nette » rend le texte plus lisible (plus de données) ; « Fluide » envoie une image plus petite, pour un Wi-Fi faible. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div>
+    <p class="hint"><b>Nette</b> : texte plus lisible. <b>Fluide</b> : image légère, pour un Wi-Fi faible. <b>Renforcé</b> : affine le texte quand la fenêtre est plus petite que l'écran. Pris en compte à la prochaine ouverture d'une fenêtre.</p>
   </div>
-  <div class="card"><h3>Réseau</h3>
+  <div class="card" data-p="video"><h3>Réseau <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
     <div class="seg"><button id="rgAuto" onclick="setRegul('auto')">Auto</button><button id="rgEco" onclick="setRegul('eco')">Économie</button><button id="rgMax" onclick="setRegul('max')">Qualité max</button></div>
     <div class="seg" style="margin-top:8px"><button id="smOff" onclick="setSmooth(false)">Lecture directe</button><button id="smOn" onclick="setSmooth(true)">Lecture lissée</button></div>
-    <div class="row"><span style="font-size:12px">Lissée : une vidéo (YouTube…) s'affiche à cadence régulière, au prix de 10 à 40 ms de retard. Directe : le moins de retard possible, mais les à-coups du réseau se voient.</span></div>
-    <div id="udpBox" style="display:none"><div class="seg" style="margin-top:8px"><button id="udpOff" onclick="setUdp(false)">Liaison standard</button><button id="udpOn" onclick="setUdp(true)">Liaison UDP (expérimental)</button></div>
-      <div class="row"><span style="font-size:12px">UDP envoie la vidéo sans attendre les paquets perdus : moins d'à-coups en 4G ou sur un Wi-Fi faible. Si la liaison UDP ne s'ouvre pas, ou si l'image se dégrade, Hover reste sur la liaison standard. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div></div>
-    <div id="hevcBox" style="display:none"><div class="seg" style="margin-top:8px"><button id="hevcOff" onclick="setHevc(false)">Vidéo H.264</button><button id="hevcOn" onclick="setHevc(true)">Vidéo H.265 (expérimental)</button></div>
-      <div class="row"><span style="font-size:12px">H.265 est le format de Parsec : environ un tiers de données en moins pour la même image, et un décodage rapide sur la puce du téléphone. S'il y a un souci, Hover revient tout seul à H.264. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div></div>
-    <div id="av1Box" style="display:none"><div class="seg" style="margin-top:8px"><button id="av1Off" onclick="setAv1(false)">Vidéo H.264</button><button id="av1On" onclick="setAv1(true)">Vidéo AV1 (expérimental)</button></div>
-      <div class="row"><span style="font-size:12px">AV1 envoie environ un tiers de données en moins pour la même image : utile en 4G. Ton téléphone sait le lire. S'il y a un souci, Hover revient tout seul à H.264. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div></div>
-    <div class="row"><span style="font-size:12px">« Auto » allège l'image toute seule quand le réseau est lent (moins d'images, plus petites) et la remet à la normale quand il va mieux. « Économie » reste léger en permanence (forfait limité, 4G faible). « Qualité max » ne règle rien. Pris en compte à la prochaine ouverture d'une fenêtre.</span></div>
+    <p class="hint"><b>Auto</b> allège l'image quand le réseau ralentit. <b>Économie</b> reste léger (forfait limité). <b>Lissée</b> rend les vidéos régulières au prix de 10 à 40 ms de retard ; <b>directe</b> réagit au plus vite.</p>
+    <details class="adv"><summary>Options avancées</summary>
+      <div id="udpBox" style="display:none"><div class="seg" style="margin-top:8px"><button id="udpOff" onclick="setUdp(false)">Liaison standard</button><button id="udpOn" onclick="setUdp(true)">Liaison UDP</button></div>
+        <p class="hint">UDP évite les à-coups en 4G ou Wi-Fi faible. Hover revient seul à la liaison standard en cas de souci.</p></div>
+      <div id="hevcBox" style="display:none"><div class="seg" style="margin-top:8px"><button id="hevcOff" onclick="setHevc(false)">H.264</button><button id="hevcOn" onclick="setHevc(true)">H.265</button></div>
+        <p class="hint">H.265 envoie un tiers de données en moins pour la même image. Retour automatique à H.264 en cas de souci.</p></div>
+      <div id="av1Box" style="display:none"><div class="seg" style="margin-top:8px"><button id="av1Off" onclick="setAv1(false)">H.264</button><button id="av1On" onclick="setAv1(true)">AV1</button></div>
+        <p class="hint">AV1 économise aussi un tiers de données, utile en 4G. Retour automatique à H.264 en cas de souci.</p></div>
+    </details>
   </div>
-  <div class="card"><h3>Voix et image</h3>
+  <div class="card" data-p="video"><h3>Voix et image <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
     <div class="seg"><button id="syOff" onclick="setSync(false)">Normal</button><button id="syOn" onclick="setSync(true)">Caler l'image sur le son</button></div>
-    <div class="row"><span style="font-size:12px">Le son met plus de temps que l'image à sortir du téléphone (surtout avec des écouteurs Bluetooth). Pour regarder une vidéo, « Caler » retarde l'image du même temps : la voix colle aux lèvres, mais les gestes répondent avec ce retard. Sans effet si le son est coupé.</span></div>
+    <p class="hint">Le son sort plus tard que l'image (surtout en Bluetooth). « Caler » retarde l'image du même temps : la voix colle aux lèvres, mais les gestes répondent avec ce retard.</p>
   </div>
-  <div class="card"><h3>Son et luminosité du PC</h3>
+
+  <div class="card" data-p="touch"><h3>Pavé tactile <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
+    <label class="lvl"><span>Vitesse du pointeur<em id="sensVal"></em></span><input id="sens" type="range" min="50" max="220" step="10" oninput="setSens(this.value)"></label>
+    <p class="hint">Glisser : déplacer · Taper : clic · Deux doigts : défiler · Appui long : clic droit · Appui long puis glisser : sélectionner.</p>
+  </div>
+  <div class="card" data-p="touch"><h3>Vibrations</h3>
+    <div class="seg" id="hapSeg"><button data-h="non" onclick="setHaptic('non')">Non</button><button data-h="douce" onclick="setHaptic('douce')">Douces</button><button data-h="forte" onclick="setHaptic('forte')">Fortes</button></div>
+    <p class="hint" id="hapNote" style="display:block">Le téléphone vibre quand tu touches un bouton, que tu cliques sur le PC ou que tu glisses sur le pavé.</p>
+  </div>
+
+  <div class="card" data-p="pc"><h3>Fenêtres du PC <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
+    <div class="seg"><button id="afOn" onclick="setAutoFit(true)">Adaptées au téléphone</button><button id="afOff" onclick="setAutoFit(false)">Taille d'origine</button></div>
+    <p class="hint">À l'ouverture, la fenêtre prend la forme de ton écran ; en partant, elle retrouve sa taille.</p>
+  </div>
+  <div class="card" data-p="pc"><h3>Son et luminosité du PC</h3>
     <button style="width:100%" onclick="openPc()">Régler le volume et la luminosité</button>
   </div>
-  <div class="card"><h3>Pavé tactile</h3>
-    <label class="lvl"><span>Vitesse du pointeur<em id="sensVal"></em></span><input id="sens" type="range" min="50" max="220" step="10" oninput="setSens(this.value)"></label>
-    <div class="row"><span style="font-size:12px">Un doigt : déplacer. Taper : clic. Taper puis reposer le doigt et glisser : sélectionner ou déplacer. Appui long ou taper à deux doigts : clic droit. Deux doigts : défiler.</span></div>
-  </div>
-  <div class="card"><h3>Vibrations</h3>
-    <div class="seg" id="hapSeg"><button data-h="non" onclick="setHaptic('non')">Non</button><button data-h="douce" onclick="setHaptic('douce')">Douces</button><button data-h="forte" onclick="setHaptic('forte')">Fortes</button></div>
-    <div class="row"><span style="font-size:12px" id="hapNote">Le téléphone vibre quand tu touches un bouton, cliques sur le PC ou déplaces une fenêtre.</span></div>
-  </div>
-  <div class="card"><h3>Plein écran (sans barres Chrome)</h3>
+  <div class="card" data-p="pc"><h3>Plein écran du navigateur <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
     <div class="seg"><button id="bfsOff" onclick="setBrowserFs(false)">Non</button><button id="bfsOn" onclick="setBrowserFs(true)">Oui</button></div>
-    <div class="row"><span style="font-size:12px">« Oui » masque la barre d'adresse et la barre du bas de Chrome. Chrome affiche un bandeau d'avertissement une seule fois, à la première fois que tu touches l'écran ; glisse depuis le bord pour faire réapparaître les barres.</span></div>
+    <p class="hint">Masque la barre d'adresse et la barre du bas de Chrome. Glisse depuis le bord pour les faire réapparaître.</p>
   </div>
-  <div class="card" id="appCard" style="display:none"><h3 id="pcTitle">Application Android</h3>
-    <button style="width:100%;margin-bottom:10px" id="btnOut" hidden onclick="disconnect()">Déconnexion</button>
-    <button style="width:100%" onclick="window.HoverApp && HoverApp.changeAddress()">Changer l'adresse de ce PC</button>
-    <div class="row"><span style="font-size:12px">« Déconnexion » ramène à la liste de tes PC. Pour en ajouter un, ouvre Hover sur ce PC et scanne le QR code. L'interface se met à jour toute seule depuis le PC : pas besoin de réinstaller l'application.</span></div>
-  </div>
-  <div class="card" id="wakeCard"><h3>Réveiller un autre PC en veille</h3>
-    <div class="row"><span style="font-size:12px">Un PC endormi n'est plus joignable. Ce PC, s'il reste allumé à la maison, peut lui envoyer le signal de réveil : sur le téléphone, ouvre celui-ci, puis appuie sur « Réveiller ».</span></div>
-    <div class="row"><span>Code de réveil de ce PC</span><button class="seg-one" id="wakeCopy" onclick="copyWakeCode()">Copier</button></div>
-    <textarea id="wakeCode" rows="2" placeholder="Colle ici le code de réveil de l'autre PC" style="width:100%;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:inherit;padding:10px;font:13px system-ui"></textarea>
-    <button style="width:100%;margin-top:8px" onclick="addWake()">Ajouter ce PC</button>
-    <div id="wakeList"></div>
-  </div>
-  <div class="card" id="updCard"><h3>Mise à jour de Hover sur le PC</h3>
+
+  <div class="card" id="updCard" data-p="update"><h3>Mise à jour de Hover sur le PC</h3>
     <div class="row"><span>Version installée</span><span id="updCur">…</span></div>
     <div class="row" id="updMsg" style="font-size:13px"></div>
     <div id="updProg" hidden><div class="bar"><i id="updFill"></i></div><div id="updProgTxt"></div></div>
     <button style="width:100%;margin-top:10px" id="updBtn" onclick="updateAction()">Rechercher une mise à jour</button>
     <div class="row" id="updAutoRow"><span>Installer automatiquement la nuit (3 h à 5 h)</span><button class="seg-one" id="updAuto" onclick="updateAuto()"></button></div>
-    <div class="row"><span style="font-size:12px">La mise à jour est téléchargée depuis la page publique de Hover et vérifiée avant d'être installée. Hover redémarre tout seul sur le PC ; les téléphones associés sont conservés.</span></div>
+    <p class="hint" style="display:block">Le fichier vient de la page publique de Hover et est vérifié avant l'installation. Hover redémarre tout seul ; tes téléphones restent associés.</p>
   </div>
-  <div class="card"><h3>Diagnostic</h3>
+  <div class="card" id="appCard" data-p="pcs" style="display:none"><h3 id="pcTitle">Application Android</h3>
+    <button style="width:100%;margin-bottom:10px" id="btnOut" hidden onclick="disconnect()">Déconnexion</button>
+    <button style="width:100%" onclick="window.HoverApp && HoverApp.changeAddress()">Changer l'adresse de ce PC</button>
+    <p class="hint">« Déconnexion » ramène à la liste de tes PC. Pour en ajouter un, scanne le QR code affiché par Hover sur ce PC.</p>
+  </div>
+  <div class="card" id="wakeCard" data-p="pcs"><h3>Réveiller un autre PC en veille</h3>
+    <p class="hint" style="display:block">Un PC endormi n'est plus joignable. Un autre PC Hover resté allumé peut lui envoyer le signal de réveil : copie le code de réveil ici, colle-le sur l'autre PC, puis appuie sur « Réveiller » sur l'accueil.</p>
+    <div class="row"><span>Code de réveil de ce PC</span><button class="seg-one" id="wakeCopy" onclick="copyWakeCode()">Copier</button></div>
+    <textarea id="wakeCode" rows="2" placeholder="Colle ici le code de réveil de l'autre PC" style="width:100%;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:inherit;padding:10px;font:13px system-ui"></textarea>
+    <button style="width:100%;margin-top:8px" onclick="addWake()">Ajouter ce PC</button>
+    <div id="wakeList"></div>
+  </div>
+  <div class="card" data-p="about"><h3>Sécurité</h3>
+    <button style="width:100%" onclick="lockNow()">Verrouiller maintenant</button>
+  </div>
+  <div class="card" data-p="about"><h3>Diagnostic <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
     <div class="seg"><button id="hudOff" onclick="setHud(false)">Masqué</button><button id="hudOn" onclick="setHud(true)">Tableau de mesures</button></div>
     <button style="width:100%;margin-top:10px" id="diagBtn" onclick="copyDiagnostic()">Copier le diagnostic</button>
-    <div class="row"><span style="font-size:12px">Le tableau montre la cadence, le débit et le retard à chaque étape, pendant que tu regardes une fenêtre. Le diagnostic est un rapport sans mot de passe ni adresse, à coller dans un message.</span></div>
+    <p class="hint">Le tableau montre cadence, débit et retard pendant que tu regardes une fenêtre. Le diagnostic est un rapport sans mot de passe ni adresse, à coller dans un message.</p>
   </div>
-  <div class="card"><h3>Connexion</h3>
+  <div class="card" data-p="about"><h3>Connexion</h3>
     <div class="row"><span>Adresse</span><span id="setHost"></span></div>
     <div class="row"><span>Réseau</span><span id="setNet"></span></div>
-  </div>
-  <div class="card"><h3>Sécurité</h3>
-    <button style="width:100%" onclick="lockNow()">Verrouiller maintenant</button>
   </div>
 </div>
 
@@ -429,7 +451,7 @@
   <div class="lkTop"><b>PC verrouillé</b><span id="lkMsg"></span></div>
   <div id="lkScreen"><img id="lkImg" alt="Écran de connexion du PC"></div>
   <div class="lkForm">
-    <button id="lkNow" class="lkBig" hidden onclick="lockNow()">Déverrouiller avec le code mémorisé</button>
+    <button id="lkNow" class="lkBig" hidden onclick="pcUnlock()">Déverrouiller avec le code mémorisé</button>
     <div class="lkRow"><input id="lkPwd" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Mot de passe ou code PIN" enterkeyhint="go"><button onclick="lockSend()">OK</button></div>
     <label class="lkRemember"><input type="checkbox" id="lkMem"> Mémoriser ce code sur ce PC (chiffré, seul Windows peut le lire)</label>
     <div class="lkRow"><button onclick="lockPress('shift')">Réveiller l'écran</button><button id="lkForget" hidden onclick="lockForget()">Oublier le code</button></div>
@@ -535,7 +557,7 @@
   </div>
 </div>
 
-<script src="/static/skins.js?v=1.16.0"></script>
+<script src="/static/skins.js?v=1.17.0"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // nécessaire à l'installation comme application
 // Navigateur mobile intégré (Edge en arrière-plan) : désactivé pour le moment. Mettre true pour le réactiver (le code serveur est conservé).
@@ -688,7 +710,7 @@ async function lockSend() {
     $('lkPwd').value = ''; $('lkMem').checked = false; toast('Code envoyé…', 2500); setTimeout(checkLock, 1500); setTimeout(checkLock, 4000);
   } catch (e) { toast(e.message, 4500); }
 }
-async function lockNow() { try { await LOCK_API('now'); toast('Déverrouillage…', 2500); setTimeout(checkLock, 1500); setTimeout(checkLock, 4000); } catch (e) { toast(e.message, 4500); } }
+async function pcUnlock() { try { await LOCK_API('now'); toast('Déverrouillage…', 2500); setTimeout(checkLock, 1500); setTimeout(checkLock, 4000); } catch (e) { toast(e.message, 4500); } }
 async function lockForget() { try { await LOCK_API('forget'); toast('Code oublié sur ce PC'); lockInfo.has_secret = false; lockUi(); } catch (e) { toast(e.message); } }
 $('lkPwd').addEventListener('keydown', e => { if (e.key === 'Enter') lockSend(); });
 setInterval(() => { if (!document.hidden && !updWatch) loadUpdate(false); }, 600000);
@@ -696,6 +718,7 @@ setInterval(checkLock, 3000); setTimeout(checkLock, 1200);
 let wakeInfo = { code: '', targets: [] };
 async function loadWake() {
   try { wakeInfo = await api('/api/wake'); } catch (e) { return; }
+  if ($('settings').classList.contains('on') && !$('settings').dataset.page) drawSetHub();
   const bar = $('wakeBar'); bar.hidden = !wakeInfo.targets.length; bar.textContent = '';
   const list = $('wakeList'); if (list) list.textContent = '';
   for (const t of wakeInfo.targets) {
@@ -742,7 +765,7 @@ function showUpdate() {
   }
   // pastille sur le bouton Réglages et bandeau sur l'accueil quand une version est disponible
   const news = !!(upd.installable && upd.available);
-  $('btnSet').classList.toggle('dot', news); $('updBanner').hidden = !news || busy;
+  $('btnSet').classList.toggle('dot', news); $('updBanner').hidden = !news || busy; if ($('settings').classList.contains('on') && !$('settings').dataset.page) drawSetHub();
   $('updBannerTxt').innerHTML = news ? `Mise à jour disponible<small>Version ${upd.latest} (installée : ${upd.current})</small>` : '';
 }
 async function loadUpdate(force) {
@@ -831,10 +854,44 @@ async function disconnect() {   // l'accès est rendu au PC : il faudra de nouve
 const PC_HOST = (window.HoverApp && HoverApp.host && HoverApp.host()) || location.host, PC_NAME = PC_HOST.replace(/:\d+$/, '');
 const IS_TAILNET = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(PC_NAME) || PC_NAME.endsWith('.ts.net');
 let lastWin = null;
+// ---- Réglages : sommaire puis une page par thème ----
+const ICO = d => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const SET_PAGES = {
+  look: { t: 'Apparence', ico: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+          sum: () => `${({ levitation: 'Lévitation', machine: 'Machine', affiche: 'Affiche' })[document.documentElement.dataset.skin] || 'Classique'} · ${document.documentElement.dataset.theme === 'dark' ? 'sombre' : 'clair'}` },
+  video: { t: 'Image et réseau', ico: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M10 9l5 2.5-5 2.5zM8 21h8"/>',
+           sum: () => `${imgQuality === 'nette' ? 'Nette' : 'Fluide'} · réseau ${({ auto: 'auto', eco: 'économie', max: 'qualité max' })[regul]}` },
+  touch: { t: 'Pavé et vibrations', ico: '<path d="M9 11V5a1.5 1.5 0 0 1 3 0v5.5M12 10.5a1.5 1.5 0 0 1 3 0V12M15 11.5a1.5 1.5 0 0 1 3 0V14c0 4-2 7-6 7s-5-2-6-4l-2-4a1.5 1.5 0 0 1 2.5-1.5L9 14"/>',
+           sum: () => `Vitesse ${Math.round(sens * 100)} % · vibrations ${({ non: 'aucune', douce: 'douces', forte: 'fortes' })[haptic]}` },
+  pc: { t: 'Fenêtres et son', ico: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', sum: () => `Fenêtres ${autoFit ? 'adaptées au téléphone' : "à leur taille d'origine"}` },
+  update: { t: 'Mise à jour', ico: '<path d="M12 3v12M7 11l5 5 5-5M5 21h14"/>', sum: () => !upd ? 'Hover sur ce PC' : upd.available ? `Version ${upd.latest} disponible` : `Version ${upd.current} · à jour`, dot: () => !!(upd && upd.available && upd.installable) },
+  pcs: { t: 'Mes PC', ico: '<rect x="2" y="5" width="12" height="9" rx="1.5"/><rect x="10" y="10" width="12" height="9" rx="1.5"/>', sum: () => wakeInfo.targets.length ? `${wakeInfo.targets.length} PC à réveiller` : 'Changer de PC, réveil à distance' },
+  about: { t: 'Sécurité et diagnostic', ico: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/>', sum: () => `${PC_HOST} · ${IS_TAILNET ? 'Tailscale' : 'réseau local'}` },
+};
+const SET_GROUPS = [['look', 'video', 'touch', 'pc'], ['update', 'pcs'], ['about']];
+function drawSetHub() {
+  const hub = $('setHub'); if (!hub) return; hub.textContent = '';
+  for (const g of SET_GROUPS) {
+    const box = document.createElement('div'); box.className = 'setGroup';
+    for (const id of g) {
+      const p = SET_PAGES[id], b = document.createElement('button'); b.className = 'setRow' + (p.dot && p.dot() ? ' dot' : '');
+      b.innerHTML = `<i>${ICO(p.ico)}</i><span><b></b><small></small></span><em>›</em>`;
+      b.querySelector('b').textContent = p.t; b.querySelector('small').textContent = p.sum(); b.onclick = () => openSet(id); box.append(b);
+    }
+    hub.append(box);
+  }
+}
+function openSet(id) {
+  $('settings').dataset.page = id; $('setTitle').textContent = SET_PAGES[id].t; scrollTo(0, 0);
+  if (id === 'update') loadUpdate(false); if (id === 'pcs') loadWake();
+}
+function setBackClick() {
+  if ($('settings').dataset.page) { delete $('settings').dataset.page; $('setTitle').textContent = 'Réglages'; drawSetHub(); scrollTo(0, 0); } else goTab('home');
+}
 function goTab(t) {
   if (t === 'home') { startHome(); return; }
   if (t === 'settings') {
-    stopTimer(); show('settings');
+    stopTimer(); show('settings'); delete $('settings').dataset.page; $('setTitle').textContent = 'Réglages'; drawSetHub(); scrollTo(0, 0);
     $('setHost').textContent = PC_HOST; $('setNet').textContent = IS_TAILNET ? 'Tailscale (chiffré)' : 'Réseau local (HTTP)';
     setTheme(document.documentElement.dataset.theme || 'light'); loadUpdate(false); loadWake(); return;
   }

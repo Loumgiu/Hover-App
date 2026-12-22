@@ -74,15 +74,16 @@ Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\static"
 
 [Icons]
-Name: "{userprograms}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_pc.pyw"" {#Port}"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Associer un téléphone à ce PC"
-Name: "{userdesktop}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_pc.pyw"" {#Port}"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Associer un téléphone à ce PC"; Tasks: desktop
+Name: "{userprograms}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_tray.pyw"" {#Port} --open"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Associer un téléphone à ce PC"
+Name: "{userdesktop}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_tray.pyw"" {#Port} --open"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Associer un téléphone à ce PC"; Tasks: desktop
 Name: "{userprograms}\{#Name} - activer le déverrouillage à distance"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\activer-deverrouillage.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Permet de déverrouiller ce PC depuis le téléphone quand il est verrouillé"
 Name: "{userprograms}\{#Name} - autoriser le réveil du PC"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\activer-reveil.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Permet à un autre PC Hover de réveiller celui-ci quand il est en veille"
 Name: "{userprograms}\{#Name} - tout remettre comme avant"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\secours.pyw"""; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Comment: "Remet l'écran à l'horizontale et les fenêtres à leur taille d'origine"
-Name: "{userstartup}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\run.py"" --port {#Port} --log hover.log"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Tasks: autostart
+Name: "{userstartup}\{#Name}"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_tray.pyw"" {#Port}"; WorkingDir: "{app}"; IconFilename: "{app}\static\hover.ico"; Tasks: autostart
 
 [Run]
-Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_pc.pyw"" {#Port}"; WorkingDir: "{app}"; Description: "Ouvrir Hover et associer un téléphone"; Flags: postinstall nowait
+Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_tray.pyw"" {#Port} --open"; WorkingDir: "{app}"; Description: "Ouvrir Hover et associer un téléphone"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\hover_tray.pyw"" {#Port}"; WorkingDir: "{app}"; Flags: nowait; Check: WizardSilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\python"
