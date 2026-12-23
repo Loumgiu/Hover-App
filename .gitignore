@@ -23,3 +23,9 @@ installer/dist/
 public/
 .update.json
 .wake.json
+.mobile_profile/
+.suivi.json
+.suivi.tmp
+essai-android/build/
+essai-android/essai.keystore
+essai-android/assets/*.bin

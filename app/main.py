@@ -1,7 +1,10 @@
 """Serveur FastAPI : liste des fenêtres, focus, flux d'images et entrées par WebSocket."""
 import asyncio
+import collections
 import contextlib
 import json
+import logging
+import math
 import platform
 import struct
 import time
@@ -11,9 +14,10 @@ from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocket
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import audio, auth, browser, browser_routes, capture, catalog, categories, devices, diagnostic, display, icons, inputs, pc_routes, pin, rtc, tailnet, telemetry, thumbs, uia, video, winapi, pclevels, perf, updater, wake, unlock
+from . import audio, auth, browser, browser_routes, capture, catalog, categories, devices, diagnostic, display, icons, inputs, pc_routes, pin, rtc, suivi, tailnet, telemetry, thumbs, uia, video, winapi, pclevels, perf, updater, wake, unlock
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
+log = logging.getLogger("uvicorn.error")
 
 @contextlib.asynccontextmanager
 async def lifespan(_app):
@@ -52,6 +56,7 @@ app.state.browser = browser.BrowserManager()
 app.state.token = auth.load_token()
 app.state.pin = pin.PinGate()
 app.state.devices = devices.Devices()
+app.state.suivi = suivi.Suivi()
 app.state.streams = {}   # flux en cours (pour le diagnostic de la fenêtre du PC)
 
 
@@ -481,6 +486,44 @@ async def api_focus(hwnd: int, request: Request):
     return {"focused": ok}
 
 
+class PadPath:
+    """Chemin total du doigt sur le pavé, compté par le téléphone (X, Y) avec un numéro d'ordre (k). Ces messages arrivent par deux voies
+    (UDP, rapide mais avec pertes ; WebSocket, fiable) : le total permet d'oublier les doublons et de rattraper ce qui s'est perdu."""
+
+    def __init__(self):
+        self.k, self.x, self.y = 0, 0.0, 0.0
+
+    def step(self, msg: dict) -> tuple[float, float]:
+        k, x, y = int(msg["k"]), float(msg["X"]), float(msg["Y"])
+        if k <= self.k or not (math.isfinite(x) and math.isfinite(y)):
+            return 0.0, 0.0
+        dx, dy = x - self.x, y - self.y
+        self.k, self.x, self.y = k, x, y
+        return dx, dy
+
+
+async def _run_inputs(q: asyncio.Queue, hwnd: int, path: PadPath) -> None:
+    """Exécute les commandes une par une, dans l'ordre, sans jamais retenir les accusés de réception ni les images."""
+    while True:
+        msg = await q.get()
+        try:
+            if "k" in msg:
+                while msg.get("t") == "rmove" and not q.empty() and q._queue[0].get("t") == "rmove" and "k" in q._queue[0]:
+                    nxt = q.get_nowait()                       # plusieurs déplacements en attente : le plus récent contient les autres
+                    msg = nxt if int(nxt["k"]) > int(msg["k"]) else msg
+                dx, dy = path.step(msg)
+                if msg["t"] != "rmove" and (dx or dy):         # un clic arrive avant le dernier déplacement (perdu) : on l'applique d'abord
+                    await asyncio.to_thread(_handle_input, {"t": "rmove", "dx": dx, "dy": dy}, hwnd)
+                msg = {**msg, "dx": dx, "dy": dy}
+                if msg["t"] == "rmove" and not (dx or dy):
+                    continue
+            await asyncio.to_thread(_handle_input, msg, hwnd)
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            continue  # message mal formé : ignoré
+        except Exception:
+            log.exception("[commandes] action impossible")     # une action refusée par Windows ne doit pas couper les suivantes
+
+
 def _handle_input(msg: dict, hwnd: int) -> None:
     """Exécute un message d'entrée du téléphone. Les coordonnées x, y sont normalisées (0..1)."""
     t = msg.get("t")
@@ -534,8 +577,9 @@ def _handle_input(msg: dict, hwnd: int) -> None:
         inputs.type_text(str(msg.get("text", ""))[:2000])
 
 
+UDP_DEAD = 5.0                                                 # secondes sans réponse avant de renoncer à l'UDP
 PROTOCOL = 3                                                   # version du dialogue PC / téléphone
-FEATURES = ["stats", "cursor_shape", "win_size", "state", "ts"]       # ce que ce serveur sait faire ; le téléphone annonce les siennes à son tour
+FEATURES = ["stats", "cursor_shape", "win_size", "state", "ts", "pad_udp", "fec", "fast", "beat"]       # ce que ce serveur sait faire ; le téléphone annonce les siennes à son tour
 
 
 @app.websocket("/ws/{hwnd}")
@@ -550,6 +594,7 @@ async def ws_stream(ws: WebSocket, hwnd: int,
                     regul: str = Query("auto"),
                     av1: bool = Query(False),
                     hevc: bool = Query(False),
+                    lost: float = Query(0, ge=0, le=3_600_000),   # reconnexion : durée sans image (ms)
                     ts: bool = Query(False)):              # le téléphone sait lire l'AV1 et l'utilisateur le souhaite (expérimental)
     if not access_ok(token, session):
         await ws.close(code=4401)
@@ -572,12 +617,51 @@ async def ws_stream(ws: WebSocket, hwnd: int,
         stream.apply_level(stream.regulator.level, "profil économie")
     client = {"protocol": 1, "features": set()}   # un ancien téléphone n'annonce rien : on ne lui envoie que l'essentiel
     app.state.streams[id(stream)] = stream
+    journal, phone = app.state.suivi, {}
+    seance = journal.open(hwnd, "Bureau du PC" if hwnd == 0 else await asyncio.to_thread(winapi.process_name, hwnd), lost)
+    ordre = seance["ordre"]
 
     async def send_json(data: dict):
         async with send_lock:
             await ws.send_json(data)
 
-    rtc_link = rtc.RtcLink()
+    todo: asyncio.Queue = asyncio.Queue()   # commandes à exécuter
+
+    seen, seen_order = set(), collections.deque()   # demandes déjà traitées : elles arrivent par les deux liaisons
+
+    def answer(msg: dict) -> None:
+        """Accusé, image à renvoyer, image complète demandée."""
+        if msg["t"] == "ack":
+            stream.ack(msg.get("n", 0))
+            return
+        if (k := msg.get("k")) is not None:
+            if k in seen:
+                return
+            seen.add(k); seen_order.append(k)
+            if len(seen_order) > 500:
+                seen.discard(seen_order.popleft())
+        if msg["t"] == "keyframe":     # le décodeur du téléphone a perdu le fil
+            stream.key()
+        else:                          # images perdues en UDP : renvoyées par la voie fiable
+            for n in [int(x) for x in list(msg.get("n", []))[:24]]:
+                if n in sent_log:
+                    out.put_nowait(("resend", sent_log[n]))
+
+    def from_udp(raw):   # déplacement du pointeur arrivé par UDP
+        try:
+            msg = json.loads(raw)
+            if msg.get("t") == "rmove" and "k" in msg:
+                todo.put_nowait(msg)
+            elif msg.get("t") in ("ack", "nack", "keyframe"):
+                answer(msg)
+            elif msg.get("t") == "beat":
+                rtc_link.heard(int(msg["n"]), bool(msg.get("z")))
+        except (ValueError, TypeError, AttributeError, KeyError):
+            pass
+
+    rtc_link = rtc.RtcLink(from_udp)
+    stream.lossy = lambda: rtc_link.is_open
+    stream.health = rtc_link.health
     sent_log = {}   # dernières images envoyées (numéro → octets) : le téléphone peut en redemander une perdue en UDP
     ordered = {"barrier": 0}   # numéro de la dernière image passée par le WebSocket : tant que le téléphone ne l'a pas accusée, les suivantes y passent aussi (ordre conservé)
 
@@ -589,56 +673,88 @@ async def ws_stream(ws: WebSocket, hwnd: int,
                 await send_json(item)
                 continue
             if isinstance(item, tuple):          # image redemandée : renvoyée par la liaison fiable
-                async with send_lock:
-                    await ws.send_bytes(item[1])
+                if stream.stuck(UDP_DEAD) or not rtc_link.send_big(item[1]):
+                    async with send_lock:
+                        await ws.send_bytes(item[1])
                 continue
             if v == 2:
                 sent_log[struct.unpack(">I", item[1:5])[0]] = item
                 if len(sent_log) > 400:
                     del sent_log[next(iter(sent_log))]
-            if v == 2 and item[0] != video.JPEG and stream.acked >= ordered["barrier"] and rtc_link.send(item):
+            rescue = stream.stuck(UDP_DEAD)        # UDP muet depuis longtemps : on repasse par le WebSocket (pas avant : après une coupure, il repart bien plus tard que l'UDP)
+            if v == 2 and not rescue and item[0] != video.JPEG and stream.acked >= ordered["barrier"] and rtc_link.send(item):
                 continue                       # image vidéo légère : partie par UDP
             if v == 2:
-                ordered["barrier"] = struct.unpack(">I", item[1:5])[0]
+                n = struct.unpack(">I", item[1:5])[0]
+                if not rescue and rtc_link.send_big(item):
+                    if item[0] == video.JPEG or len(item) > rtc.MAX_UDP:   # une image légère ne retient pas les suivantes : sinon, liaison rouverte en pleine vidéo, on ne quitterait plus cette voie
+                        ordered["barrier"] = n
+                    continue
+                ordered["barrier"] = n
             async with send_lock:
                 await ws.send_bytes(item)
             if v == 1:
                 stream.ack(stream.seq)   # ancien protocole : pas d'accusé, l'envoi en tient lieu
+
+    nego = {"task": None}
+
+    def negotiate(sdp):   # à part : pendant ce temps, les accusés continuent d'être lus et l'image ne s'arrête pas
+        before = nego["task"]
+
+        async def run():
+            if before:
+                await asyncio.wait([before])
+            if sdp is None:
+                await rtc_link.close()
+                return
+            try:
+                reply = {"type": "rtc", "sdp": await asyncio.wait_for(rtc_link.answer(sdp), 8)}
+            except Exception as e:
+                log.info("[udp] liaison impossible (%s)", e)
+                reply = {"type": "rtc", "error": True}
+            try:
+                await send_json(reply)
+            except (WebSocketDisconnect, RuntimeError):   # téléphone parti entre-temps
+                pass
+        nego["task"] = asyncio.create_task(run())
 
     async def receiver():
         while True:
             raw = await ws.receive_text()
             try:
                 msg = json.loads(raw)
-                if msg.get("t") == "ack":
-                    stream.ack(msg.get("n", 0))
+                if msg.get("t") in ("ack", "nack", "keyframe"):
+                    answer(msg)
                 elif msg.get("t") == "ping":   # le téléphone vérifie que la liaison est vivante (et cale son horloge sur celle du PC)
                     await send_json({"type": "pong", "c": msg.get("c"), "s": telemetry.now_ms()})
                 elif msg.get("t") == "hello":   # négociation : version du dialogue et fonctions comprises par le téléphone
                     client["protocol"] = int(msg.get("protocol", 1))
                     client["features"] = {str(f)[:30] for f in list(msg.get("features", []))[:20]}
+                    rtc_link.shards = "fec" in client["features"]
                 elif msg.get("t") == "clock":
                     stream.telemetry.clock.update(msg["off"], msg["rtt"])
                 elif msg.get("t") == "m":      # images affichées : réception, décodage, affichage
                     stream.telemetry.frames_shown(msg["f"][:300])
-                elif msg.get("t") == "keyframe":   # le décodeur du téléphone a perdu le fil
-                    stream.key()
-                elif msg.get("t") == "nack":      # images perdues en UDP : on les renvoie par le WebSocket
-                    for n in [int(x) for x in list(msg.get("n", []))[:24]]:
-                        if n in sent_log:
-                            out.put_nowait(("resend", sent_log[n]))
+                elif msg.get("t") == "phone":      # état du téléphone, toutes les 2 s : type de réseau, trous de son
+                    seance["lecteur"] = str(msg.get("lect") or "")[:80]
+                    phone.update(net=str(msg.get("net") or "")[:12], trous=int(msg.get("trous") or 0), muet=min(3_600_000, int(msg.get("muet") or 0)))
+                    journal.ways(seance, [(float(a), min(600_000, int(b)), int(c)) for a, b, c in list(msg.get("bas", []))[:50]], "bas")
+                elif msg.get("t") == "pertes":     # morceaux reçus, perdus, images réparées ; silences du réseau [durée ms, morceaux perdus pendant ce temps]
+                    got, gone, fixed = (max(0, min(100_000, int(msg.get(k) or 0))) for k in ("recus", "perdus", "repares"))
+                    rtc_link.losses(got, gone)
+                    journal.losses(seance, got, gone, fixed, [(int(a), int(b)) for a, b in list(msg.get("pauses", []))[:20]])
                 elif msg.get("t") == "rtc" and msg.get("stop"):   # le téléphone abandonne l'UDP : tout repasse par le WebSocket
-                    await rtc_link.close()
+                    if msg.get("why"):
+                        why = " ".join(str(msg["why"])[:120].split())
+                        log.info("[udp] abandonnée par le téléphone : %s | %s", why, rtc_link.health())
+                        journal.link(seance, why)
+                    negotiate(None)
                 elif msg.get("t") == "rtc" and rtc.available() and isinstance(msg.get("sdp"), str):   # le téléphone propose une liaison UDP
-                    try:
-                        await send_json({"type": "rtc", "sdp": await asyncio.wait_for(rtc_link.answer(msg["sdp"]), 8)})
-                    except Exception as e:
-                        log.info("[udp] liaison impossible (%s)", e)
-                        await send_json({"type": "rtc", "error": True})
+                    negotiate(msg["sdp"])
                 elif msg.get("t") == "view":       # largeur réelle d'affichage (en pixels de l'écran du téléphone) : l'image est préparée à cette taille, sans ré-échantillonnage flou
                     stream.set_view(int(msg["w"]))
                 else:
-                    await asyncio.to_thread(_handle_input, msg, hwnd)
+                    todo.put_nowait(msg)
             except (ValueError, TypeError, KeyError, AttributeError):
                 continue  # message mal formé : ignoré
 
@@ -654,15 +770,31 @@ async def ws_stream(ws: WebSocket, hwnd: int,
 
     async def stats():
         """Une fois par seconde : les mesures du flux, pour le tableau de supervision du téléphone."""
-        host = ws.client.host if ws.client else ""
+        host, was_open = ws.client.host if ws.client else "", False
         while True:
             await asyncio.sleep(1)
+            for ms, cause in stream.telemetry.take_freezes():
+                journal.event(seance, ms, cause)
+            journal.ways(seance, rtc_link.take_gaps(), "haut")
             if "stats" not in client["features"]:
                 continue
             route = tailnet.route_kind(host, await asyncio.to_thread(tailnet.read_status, tailnet.find_cli()) if host.startswith("100.") else None)
+            journal.big(seance, stream.take_trips())
+            if rtc_link.is_open != was_open:
+                was_open = rtc_link.is_open
+                journal.link(seance, "ouverte" if was_open else "fermée")
+            journal.tick(seance, {**stream.telemetry.snapshot(), "level": stream.regulator.level}, route["kind"], rtc_link.is_open, phone)
+            if text := journal.dump():
+                await asyncio.to_thread(journal.write, text)
             await send_json({"type": "stats", **stream.telemetry.snapshot(), **stream.info(), "route": route, "udp": rtc_link.info()})
 
-    tasks = [asyncio.create_task(sender()), asyncio.create_task(receiver()), asyncio.create_task(watch_input()),
+    async def beat():
+        while True:
+            await asyncio.sleep(rtc.BEAT)
+            if "beat" in client["features"]:
+                rtc_link.beat()
+
+    tasks = [asyncio.create_task(beat()), asyncio.create_task(sender()), asyncio.create_task(receiver()), asyncio.create_task(_run_inputs(todo, hwnd, PadPath())), asyncio.create_task(watch_input()),
              asyncio.create_task(revoked(ws, token)), asyncio.create_task(stats())]
     try:
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -670,8 +802,17 @@ async def ws_stream(ws: WebSocket, hwnd: int,
         pass
     finally:
         app.state.streams.pop(id(stream), None)
+        for ms, cause in stream.telemetry.take_freezes():
+            journal.event(seance, ms, cause)
+        journal.close(seance, ordre)
+        if seance.get("sens"):
+            log.info("[sens] blocages [heure, ms, battements perdus, sens] : %s", [[time.strftime("%H:%M:%S", time.localtime(t)), *x] for t, *x in seance["sens"][-80:]])
+        if seance.get("paquets"):
+            log.info("[pertes] %s | silences du réseau [heure, ms, morceaux perdus] : %s", seance["paquets"], [[time.strftime("%H:%M:%S", time.localtime(t)), ms, n] for t, ms, n in seance.get("silences", [])[-60:]])
+        if text := journal.dump():
+            journal.write(text)
         stream.close()
-        for t in tasks:
+        for t in tasks + ([nego["task"]] if nego["task"] else []):
             t.cancel()
         await rtc_link.close()
         try:
@@ -681,27 +822,47 @@ async def ws_stream(ws: WebSocket, hwnd: int,
 
 
 @app.websocket("/wsaudio")
-async def ws_audio(ws: WebSocket, token: str | None = Query(None), session: str | None = Query(None)):
+async def ws_audio(ws: WebSocket, token: str | None = Query(None), session: str | None = Query(None), opus: bool = Query(False)):
     """Son du PC (PCM 16 bits) pour le téléphone. Le son du PC est coupé tant que le téléphone écoute."""
     if not access_ok(token, session):
         await ws.close(code=4401)
         return
     await ws.accept()
-    q: asyncio.Queue = asyncio.Queue(maxsize=40)
+    q: asyncio.Queue = asyncio.Queue(maxsize=20)   # 0,2 s au plus : au-delà, on jette le plus ancien
     try:
-        fmt = await asyncio.to_thread(audio.BUS.subscribe, asyncio.get_running_loop(), q)
+        fmt = await asyncio.to_thread(audio.BUS.subscribe, asyncio.get_running_loop(), q, opus)
     except Exception:
         await ws.close(code=4500)   # aucune carte son capturable
         return
 
+    link, numbered = rtc.RtcLink(), audio.Numbered()   # liaison à part : le son n'attend pas derrière les grosses images
+
     async def pump():
-        await ws.send_json(fmt)
+        await ws.send_json({**fmt, "udp": rtc.available() and fmt.get("codec") == "opus"})
         while True:
-            await ws.send_bytes(await q.get())
+            data = await q.get()
+            if not link.is_open or not link.send_sound(numbered.pack(data, link.idle and all(s.regulator.level == 0 for s in app.state.streams.values()))):
+                await ws.send_bytes(data)
 
     async def watch():   # détecte le départ du téléphone, et lui confirme que la liaison est vivante
         while True:
-            await ws.receive_text()
+            raw = await ws.receive_text()
+            try:
+                msg = json.loads(raw)
+                sdp = msg.get("sdp") if msg.get("t") == "rtc" else None
+                if msg.get("t") == "rtc" and msg.get("stop"):
+                    log.info("[son] liaison rapide abandonnée par le téléphone : %s", " ".join(str(msg.get("why") or "")[:120].split()))
+                    await link.close()
+            except (ValueError, AttributeError):
+                sdp = None
+            if isinstance(sdp, str) and rtc.available():
+                try:
+                    await ws.send_json({"type": "rtc", "sdp": await asyncio.wait_for(link.answer(sdp), 8)})
+                except (WebSocketDisconnect, RuntimeError):
+                    raise
+                except Exception as e:
+                    log.info("[son] liaison UDP impossible (%s)", e)
+                continue
             await ws.send_json({"type": "pong"})
 
     tasks = [asyncio.create_task(pump()), asyncio.create_task(watch()), asyncio.create_task(revoked(ws, token))]
@@ -713,6 +874,7 @@ async def ws_audio(ws: WebSocket, token: str | None = Query(None), session: str 
         for t in tasks:
             t.cancel()
         audio.BUS.unsubscribe(q)   # synchrone : ne doit jamais être interrompu, sinon le PC resterait muet
+        await link.close()
         try:
             await ws.close()
         except Exception:
@@ -730,10 +892,11 @@ async def pc_diagnostic() -> str:
     stream = next(reversed(app.state.streams.values()), None)
     stats = {**stream.telemetry.snapshot(), **stream.info()} if stream else {}
     tail = {"state": await asyncio.to_thread(tailnet.state, cli), "days": tailnet.key_days_left(status), "kind": "local", "net": tailnet.netcheck_cached(cli)}
-    return await asyncio.to_thread(diagnostic.report, {}, stats, tail)
+    report = await asyncio.to_thread(diagnostic.report, {}, stats, tail)
+    return "\n\n".join(x for x in (report, app.state.suivi.text()) if x)
 
 
-app.include_router(pc_routes.make_router(lambda: app.state.devices, pc_diagnostic))
+app.include_router(pc_routes.make_router(lambda: app.state.devices, pc_diagnostic, lambda: app.state.suivi))
 
 
 @app.get("/")

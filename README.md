@@ -52,7 +52,7 @@ Hover donne le contrôle de ton PC : installe-le seulement sur tes propres machi
 
 ## Mettre à jour ou désinstaller
 
-Pour mettre à jour, télécharge la nouvelle version et lance-la : tes téléphones restent associés. Pour désinstaller, passe par Paramètres > Applications dans Windows.
+Pour mettre à jour, télécharge la nouvelle version et lance-la : tes téléphones restent associés. Quand la version annonce une nouvelle application Android, ouvre sur le téléphone `http://adresse-de-ton-PC:8000/app.apk` et installe-la par-dessus l'ancienne, sans la désinstaller. Pour désinstaller, passe par Paramètres > Applications dans Windows.
 
 ## Pour les développeurs
 

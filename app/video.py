@@ -29,11 +29,26 @@ MAX_PENDING = 5                     # images envoyées et pas encore affichées 
 BLACK_AFTER = 2.0                   # secondes d'image toute noire avant d'en avertir le téléphone
 PENDING_TIMEOUT = 0.7               # accusé de réception perdu : on repart quand même
 MOTION_COUNT, MOTION_SPAN = 5, 0.30  # 5 changements en 0,3 s = mouvement soutenu
+FILM_SETTLE = 0.70                  # la même chose dans un film regardé sans toucher à l'écran : une grosse image à chaque micro-pause retarderait la reprise
 SETTLE = 0.20                       # calme nécessaire avant l'image nette
 MOTION_AREA = 0.03                  # part de l'image qui doit changer pour compter comme mouvement (en dessous : curseur clignotant, petit indicateur…)
 HOLD = 0.5                          # une fois en mode vidéo, on y reste ce temps après le dernier mouvement : pas d'aller-retour vidéo/net sur une pause brève
 SMALL_EVERY = 0.25                  # petits changements isolés : une image nette au plus toutes les 0,25 s
+SOFT_AREA = 0.01                    # petits changements continus sur au moins 1 % de l'image : une vidéo calme (personnage qui parle), pas un indicateur
+FILM_MEMORY = 30.0                  # secondes : après un vrai mouvement, une scène calme reste une vidéo, même si presque rien ne bouge
+HEAVY = 48_000                      # octets : au-delà, l'image part par une voie fiable, où elle fait la queue
+BLIND, BLIND_MAX = 0.5, 2.0         # réponses en retard : part du débit récent envoyée sans les attendre, et pendant combien de secondes
+MAX_HEAVY = 200_000                 # octets de grosses images en route : au-delà (et dès 2 images), on attend. Dix images de 150 Ko en file, c'est 4 s de blocage à 3 Mbit/s
+LIGHT, LIGHT_QUALITY = 0.6, 50      # image légère : part de la largeur et qualité ; 3 à 5 fois moins d'octets, la nette suit dès que ça se calme
+LIGHT_OVER = 0.12                   # secondes : si l'image nette met plus que ça à passer (ou si on ne sait pas encore), une légère part d'abord
 CHECK_EVERY = 0.5                   # écran calme : contrôle par l'ancienne capture, au cas où la carte graphique ne signale rien
+
+
+def _pixels(img: np.ndarray, step: int) -> np.ndarray:
+    """Un point sur `step`, chaque pixel BGRA lu comme un seul entier : comparer deux images coûte 4 fois moins cher."""
+    if img.strides[2] != 1:
+        img = np.ascontiguousarray(img)
+    return img.view(np.uint32)[::step, ::step, 0]
 
 
 def real_change(a: np.ndarray | None, b: np.ndarray, area: float = 0.0004) -> bool:
@@ -41,15 +56,23 @@ def real_change(a: np.ndarray | None, b: np.ndarray, area: float = 0.0004) -> bo
     l'envoyer double le débit et rend la cadence irrégulière. Seuls comptent les pixels qui changent d'au moins 7 niveaux."""
     if a is None or a.shape != b.shape:
         return True
-    d = np.subtract(a[::2, ::2, :3], b[::2, ::2, :3], dtype=np.int16)
-    return float((np.abs(d) > 6).any(axis=2).mean()) >= area
+    x, y = _pixels(a, 2), _pixels(b, 2)
+    diff = ((x ^ y) & 0x00FFFFFF) != 0                    # d'abord les pixels différents (très rapide), puis l'ampleur seulement sur un échantillon d'entre eux
+    count, need = int(np.count_nonzero(diff)), area * diff.size
+    if count < need:
+        return False
+    step = max(1, count // 8000)
+    rows, cols = np.divmod(np.flatnonzero(diff)[::step], diff.shape[1])
+    d = a[rows * 2, cols * 2, :3].astype(np.int16) - b[rows * 2, cols * 2, :3]
+    return int((np.abs(d) > 6).any(axis=1).sum()) * step >= need
 
 
 def changed_fraction(a: np.ndarray | None, b: np.ndarray) -> float:
     """Part de l'image qui a changé entre deux captures (comparaison sur un point sur quatre : assez fin pour mesurer une surface)."""
     if a is None or a.shape != b.shape:
         return 1.0
-    return float(np.any(a[::4, ::4, :3] != b[::4, ::4, :3], axis=2).mean())
+    diff = ((_pixels(a, 4) ^ _pixels(b, 4)) & 0x00FFFFFF) != 0
+    return np.count_nonzero(diff) / max(1, diff.size)
 
 
 # ---- Capture ----
@@ -182,6 +205,7 @@ class Prefetch:
 
     def __init__(self, source, fps_of):
         self.source, self.fps_of = source, fps_of
+        self.slow_ms = 0.0
         self.rect, self.slot, self.lock, self.stop = None, None, threading.Lock(), threading.Event()
         self.thread = threading.Thread(target=self._run, name="capture-avance", daemon=True)
         self.thread.start()
@@ -204,8 +228,10 @@ class Prefetch:
             if gap > 0.0008:
                 time.sleep(gap - 0.0005)
                 continue
+            begun = time.perf_counter()
             try:
                 img = self.source.grab(rect)
+                self.slow_ms += max(0.0, (time.perf_counter() - begun) * 1000 - 100)   # capture anormalement longue
             except Exception:
                 log.exception("[flux] capture interrompue")
                 img = None
@@ -213,7 +239,7 @@ class Prefetch:
             if img is None:
                 time.sleep(0.0005)
                 continue
-            last = time.perf_counter()
+            last = begun          # compté depuis le début de la capture : sa durée ne s'ajoute pas à l'attente
             with self.lock:
                 self.slot = (rect, img)
 
@@ -249,13 +275,14 @@ AV1_CODEC = "av01.0.13M.08"   # niveau 5.1, 8 bits : accepte toutes nos tailles 
 class H264:
     """Encodeur sans délai : une image entre, une image sort. Carte graphique d'abord, processeur à défaut."""
 
-    def __init__(self, width: int, height: int, sharp: bool, fps: int, names=None, rate_scale: float = 1.0, codec: str = "h264", max_rate: float | None = None):
+    def __init__(self, width: int, height: int, sharp: bool, fps: int, names=None, rate_scale: float = 1.0, codec: str = "h264", max_rate: float | None = None, burst: int | None = None):
         import av
         names = names or {"av1": ("av1_nvenc", "av1_amf", "av1_qsv"), "hevc": ("hevc_nvenc", "hevc_amf", "hevc_qsv")}.get(codec, ("h264_nvenc", "h264_amf", "h264_qsv", "libx264"))
         self.av, self.width, self.height, self.ctx, self.codec = av, width, height, None, codec
         rate = int((30_000_000 if sharp else 12_000_000) * rate_scale)
         if max_rate:
-            rate = max(800_000, min(rate, int(max_rate)))   # plafond mesuré sur la liaison : un débit au-dessus de ce que le réseau écoule ne fait que créer du retard
+            rate = max(400_000, min(rate, int(max_rate)))   # plafond mesuré sur la liaison : un débit au-dessus de ce que le réseau écoule ne fait que créer du retard
+        buf = rate // 8 if burst is None else max(rate // 60, min(rate // 8, burst * 8))   # réserve de l'encodeur (bits) : c'est elle qui limite le poids d'une image complète
         for name in names:
             nv = name.endswith("_nvenc")
             try:
@@ -264,13 +291,15 @@ class H264:
                 c.time_base, c.framerate, c.gop_size, c.max_b_frames = fractions.Fraction(1, 1_000_000), fps, 100_000, 0
                 capped = bool(max_rate) or rate_scale < 1.0   # réseau limité : débit constant strict (la qualité constante ne respecte pas le plafond)
                 c.bit_rate = rate if capped else rate // 2
-                common = {"maxrate": str(rate), "bufsize": str(rate // 8), **({"profile": "baseline"} if codec == "h264" else {})}   # sans images réordonnées : le téléphone affiche chaque image dès son arrivée
+                common = {"maxrate": str(rate), "bufsize": str(buf), **({"profile": "baseline"} if codec == "h264" else {})}   # sans images réordonnées : le téléphone affiche chaque image dès son arrivée
                 if nv:
-                    extra = {"preset": "p3", "tune": "ull", **({"rc": "cbr"} if capped else {"rc": "vbr", "cq": "24" if sharp else "29"}), "zerolatency": "1", "delay": "0"}   # les images fixes restent nettes (JPEG) : en mouvement, un peu moins de débit ne se voit pas
+                    extra = {"preset": "p3", "tune": "ull", **({"rc": "cbr"} if capped else {"rc": "vbr", "cq": "24" if sharp else "29"}), "zerolatency": "1", "delay": "0", **({"multipass": "qres"} if buf < rate // 8 else {})}   # les images fixes restent nettes (JPEG) : en mouvement, un peu moins de débit ne se voit pas
                 elif name == "libx264":
                     extra = {"preset": "ultrafast", "tune": "zerolatency", "crf": "20" if sharp else "26"}
                 else:
                     extra = LOW_LATENCY.get(name, {})
+                if nv or name == "libx264":
+                    extra["forced-idr"] = "1"   # image complète à la demande, sans refaire l'encodeur
                 c.options = {**common, **extra}
                 if not nv:
                     c.colorspace, c.color_range = 6, 1   # BT.601, comme les JPEG
@@ -281,17 +310,28 @@ class H264:
                 log.info("[flux] encodeur %s indisponible (%s)", name, e)
         raise RuntimeError(f"aucun encodeur {codec}")
 
-    def encode(self, img: np.ndarray) -> tuple[bytes, bool]:
-        f = None
-        if self.ctx.pix_fmt == "bgr0" and img.shape == (self.height, self.width, 4) and img.flags.c_contiguous:
-            try:   # la carte NVIDIA lit le BGRA tel quel : on copie l'image directement dans l'image à encoder (≈ 0,2 ms au lieu de 3)
-                f = self.av.VideoFrame(self.width, self.height, "bgr0")
-                f.planes[0].update(img.reshape(-1))
-            except Exception:
-                f = None
-        if f is None:
-            f = self.av.VideoFrame.from_ndarray(img, format="bgra")
+    @property
+    def can_force(self) -> bool:
+        """Sait produire une image complète sans être refait (≈ 5 ms au lieu de ≈ 100)."""
+        return self.name.endswith("_nvenc") or self.name == "libx264"
+
+    def _frame(self, img: np.ndarray, fmt: str):
+        """L'image copiée telle quelle quand c'est possible (≈ 0,2 ms au lieu de 2 à 3)."""
+        h, w = img.shape[:2]
+        try:
+            f = self.av.VideoFrame(w, h, fmt)
+            f.planes[0].update(np.ascontiguousarray(img).reshape(-1))
+            return f
+        except Exception:      # largeur que la bibliothèque aligne autrement
+            return self.av.VideoFrame.from_ndarray(img, format="bgra")
+
+    def encode(self, img: np.ndarray, force: bool = False) -> tuple[bytes, bool]:
+        same = img.shape == (self.height, self.width, 4)
+        f = self._frame(img, "bgr0" if same and self.ctx.pix_fmt == "bgr0" else "bgra")
+        if f.format.name != self.ctx.pix_fmt or not same:
             f = f.reformat(self.width, self.height, self.ctx.pix_fmt, **({} if self.ctx.pix_fmt == "bgr0" else {"dst_colorspace": "ITU601"}))
+        if force:
+            f.pict_type = self.av.video.frame.PictureType.I
         f.pts, f.time_base = int(time.perf_counter() * 1e6), self.ctx.time_base
         out = self.ctx.encode(f)
         return b"".join(bytes(p) for p in out), any(p.is_keyframe for p in out)
@@ -306,12 +346,23 @@ class Stream:
         self.width_scale, self.view_w, self.still_quality = 1.0, None, quality
         self.regulator, self.rate_scale, self.late_acc, self.late_since, self.reg_at, self.reg_sent, self.reg_prev = Regulator(profile), 1.0, 0.0, None, 0.0, 0, None
         self.hwnd, self.emit, self.max_width, self.quality, self.fps, self.v2, self.video = hwnd, emit, max_width, quality, fps, v2, video and v2
-        self.calm = 0
+        self.calm = self.reg_acked = 0
         self.work_ms = 0.0   # durée de la dernière passe dans l'encodeur (ms)
         self.rate_cap: float | None = None   # débit maximal (bit/s) déduit de ce que le réseau a réellement écoulé quand il a pris du retard
         self.ts = ts and v2   # l'en-tête de chaque image porte aussi l'instant de capture : le téléphone s'en sert pour lisser la lecture
         self.source, self.enc, self.seq, self.acked, self.sent_at = source or Source(), None, 0, 0, 0.0
         self.stop, self.wake, self.need_key = threading.Event(), threading.Event(), False
+        self.acked_at, self.mute = time.perf_counter(), 0.0
+        self.last_size = 0
+        self.flow = 0.0                                  # octets/s que le réseau a écoulés récemment
+        self.heavy: deque[tuple[int, int]] = deque()     # (numéro, octets) des grosses images pas encore accusées
+        self.speed: float | None = None                  # octets/s mesurés sur les grosses images ; None : on ne sait pas encore (ouverture)
+        self.still_bytes = 120_000                       # poids de la dernière image nette
+        self.flights: dict[int, tuple] = {}              # grosses images en route : numéro → (départ, octets, sorte, seule en route)
+        self.trips: list[tuple] = []                     # leurs trajets, pour le suivi : (heure, sorte, Ko, ms)
+        self.health, self.blocked = (lambda: ""), False    # état de la liaison (posé par le serveur) ; blocage en cours, déjà noté dans le journal
+        self.lossy = lambda: False   # vrai quand les images partent par UDP (pertes possibles)
+        self.renew = False   # réglages changés (débit, cadence) : l'encodeur est à refaire à la prochaine image
         self.size, self.cursor, self.win, self.stats = None, "?", None, {JPEG: 0, DELTA: 0, KEY: 0}
         self.recent, self.best = deque(), 0   # meilleure cadence atteinte sur une seconde
         self.state, self.state_at, self.dark_since = None, 0.0, None   # situation particulière annoncée au téléphone (PC verrouillé, programme en administrateur)
@@ -325,7 +376,46 @@ class Stream:
         self.stop.set(); self.wake.set()
 
     def ack(self, n: int):
-        self.acked = max(self.acked, min(int(n), self.seq)); self.wake.set()
+        n = min(int(n), self.seq)
+        if n > self.acked:
+            t = time.perf_counter()
+            self.mute = max(self.mute, t - max(self.acked_at, self.sent_at if self.seq == self.acked + 1 else 0.0))   # plus long silence du téléphone alors qu'une image était en route
+            self.acked, self.acked_at = n, t
+            self._landed(n, t)
+        self.wake.set()
+
+    def _landed(self, n: int, t: float) -> None:
+        """Grosses images arrivées : leur durée de trajet donne la vitesse du réseau."""
+        for k in [k for k in list(self.flights) if k <= n]:
+            begun, size, sort, alone = self.flights.pop(k)
+            took = t - begun
+            if len(self.trips) < 200 and (size > HEAVY or took > 0.2):
+                self.trips.append((round(time.time(), 1), sort, size // 1024, round(took * 1000)))
+            speed = size / max(took - (self.telemetry.clock.rtt or 30) / 1000, 0.01)
+            if size > HEAVY and (alone or (self.speed is not None and speed < self.speed)):   # derrière une autre, elle a surtout attendu : ne compte que si c'est plus lent
+                self.speed = speed if self.speed is None else 2 / (1 / self.speed + 1 / speed)   # moyenne des durées, pas des vitesses : un ralentissement se voit tout de suite
+
+    def take_trips(self) -> list[tuple]:
+        out, self.trips = self.trips, []
+        return out
+
+    def _busy(self) -> bool:
+        """Une image fixe ou une grosse image est encore en route."""
+        self._jammed()
+        return self.v2 and bool(self.heavy)
+
+    def _cost(self) -> float | None:
+        """Secondes que prendrait une image nette sur ce réseau (None : pas encore mesuré)."""
+        return None if self.speed is None else self.still_bytes / self.speed
+
+    def _light_first(self) -> bool:
+        """L'image nette bloquerait-elle la suite ? Alors une légère part d'abord."""
+        cost = self._cost()
+        return self.v2 and (cost is None or cost > LIGHT_OVER or self._busy())
+
+    def stuck(self, limit: float = 1.0) -> bool:
+        """Plus aucun accusé depuis plus d'une seconde alors que des images sont parties : la liaison UDP est peut-être morte."""
+        return self.seq - self.acked > 1 and time.perf_counter() - self.acked_at > limit
 
     def key(self): self.need_key = True
 
@@ -333,7 +423,7 @@ class Stream:
         """Largeur d'affichage voulue par le téléphone, en pixels de son écran (zoom compris)."""
         w = max(240, min(int(w), 4000))
         if w != self.view_w:
-            self.view_w, self.enc, self.need_key = w, None, True   # nouvelle taille : encodeur refait, et image complète renvoyée tout de suite
+            self.view_w, self.renew, self.need_key = w, True, True   # nouvelle taille : encodeur refait, et image complète renvoyée tout de suite
             if hasattr(self.source, "refresh"):
                 self.source.refresh()
 
@@ -349,15 +439,38 @@ class Stream:
         rtt = self.telemetry.clock.rtt
         return min(48, max(MAX_PENDING, round(self.fps * (0.07 + (rtt if rtt is not None else 30) / 1000))))
 
-    def _late(self) -> bool:
-        return self.seq - self.acked >= self.max_pending() and time.perf_counter() - self.sent_at < PENDING_TIMEOUT
+    def _jammed(self) -> bool:
+        """Trop de grosses images en route : en ajouter ne ferait que retarder tout ce qui suit."""
+        while self.heavy and self.heavy[0][0] <= self.acked:
+            self.heavy.popleft()
+        limit = 100_000 if self.speed is None else min(MAX_HEAVY, max(60_000, self.speed * 0.25))   # un quart de seconde de file au plus
+        return len(self.heavy) > 1 and sum(n for _, n in self.heavy) >= limit
 
-    def _send(self, kind: int, data: bytes):
+    def _blind(self, wait: float) -> float:
+        """Les réponses tardent : secondes à attendre avant l'image suivante. On continue à la moitié du débit que le réseau écoulait juste avant :
+        si seules les réponses sont bloquées, l'image reste en mouvement ; si le réseau est lent, sa file se vide quand même."""
+        if self.heavy or self.flow <= 0 or time.perf_counter() - self.acked_at > BLIND_MAX:
+            return wait
+        return min(wait, max(1 / self.fps, self.last_size / (self.flow * BLIND)))
+
+    def _late(self) -> bool:
+        wait = PENDING_TIMEOUT
+        if self._jammed():     # voie fiable : rien n'est perdu, l'accusé va venir
+            return time.perf_counter() - self.sent_at < wait
+        if self.lossy():       # UDP : si les dernières images se sont toutes perdues, le téléphone n'en sait rien ; une nouvelle image lui montre le trou
+            wait = self._blind(min(wait, max(0.15, 0.08 + 3 * (self.telemetry.clock.rtt or 100) / 1000)))
+        return self.seq - self.acked >= self.max_pending() and time.perf_counter() - self.sent_at < wait
+
+    def _send(self, kind: int, data: bytes, sort: str = ""):
         self.seq += 1
         self.sent_at = time.perf_counter()
         t_enc = now_ms()
         self.telemetry.frame_sent(self.seq, self.t_cap or t_enc, t_enc, t_enc, len(data), self.work_ms if kind != JPEG else 0.0)
         self.stats[kind] += 1
+        self.last_size = len(data)
+        if len(data) > HEAVY or kind == JPEG:
+            self.flights[self.seq] = (self.sent_at, len(data), sort or ("nette" if kind == JPEG else "vidéo"), not self.flights)
+            self.heavy.append((self.seq, len(data)))
         self.recent.append(self.sent_at)
         while self.sent_at - self.recent[0] > 1:
             self.recent.popleft()
@@ -375,6 +488,13 @@ class Stream:
         elif not late and self.late_since is not None:
             self.late_acc, self.late_since = self.late_acc + now - self.late_since, None
 
+    def _watch_block(self) -> None:
+        """Note dans le journal les longs silences du téléphone et l'état de la liaison à ce moment : de quoi en trouver la cause après coup."""
+        if self.stuck() != self.blocked:
+            self.blocked = not self.blocked
+            log.info("[blocage] %s, %d s après l'ouverture : image %d envoyée, %d reçue | %s", "le téléphone ne répond plus depuis 1 s" if self.blocked else "le téléphone répond à nouveau",
+                     time.perf_counter() - self.telemetry.t0, self.seq, self.acked, self.health())
+
     def _regulate(self, now: float) -> None:
         """Une fois par seconde : le réseau suit-il ? sinon on allège, s'il va mieux on remonte."""
         if self.reg_prev is None:
@@ -388,24 +508,29 @@ class Stream:
         if self.late_since is not None:
             self.late_since = now
         sent, self.reg_sent = self.seq - self.reg_sent, self.seq
+        waiting = time.perf_counter() - self.acked_at if self.seq > self.acked else 0.0
+        heard = self.acked > self.reg_acked and (True if max(self.mute, waiting) < 0.4 else None)
+        self.reg_acked, self.mute = self.acked, 0.0   # plus de 0,4 s sans réponse : coupure, pas lenteur
         snap = self.telemetry.snapshot()
+        self.flow = max(snap.get("kbps", 0) * 125 if heard else 0.0, self.flow * 0.8)
         before = self.regulator.level
-        change = self.regulator.update(now, min(1.0, late / span), snap.get("transit"), sent)
+        change = self.regulator.update(now, min(1.0, late / span), snap.get("transit"), sent, heard)
         if change:
             if change[0] > before:      # le réseau n'a pas suivi : le débit qu'il a écoulé pendant ce temps est son plafond (on garde une marge de 30 %)
                 cap = 0.7 * snap.get("kbps", 0) * 1000
                 if cap > 0:
-                    self.rate_cap = max(800_000, cap if self.rate_cap is None else min(self.rate_cap, cap))
+                    floor = {1: 3_000_000, 2: 1_800_000, 3: 800_000}.get(change[0], 450_000)   # une image simple pèse peu : son débit ne dit pas ce que le réseau sait écouler, un accroc isolé ne doit pas la dégrader
+                    self.rate_cap = max(floor, cap if self.rate_cap is None else min(self.rate_cap, cap))
             elif self.rate_cap is not None:      # ça va mieux : on relève le plafond par paliers
                 self.rate_cap = None if self.rate_cap > 20_000_000 else self.rate_cap * 1.2
             self.apply_level(*change)
             self.calm = 0
         elif self.rate_cap is not None:       # plafond posé après un ralentissement : il remonte tout seul tant que le réseau suit (une coupure passagère ne doit pas brider la vidéo longtemps)
             self.calm = self.calm + 1 if late / span < 0.05 else 0
-            if self.calm >= 4:
+            if self.calm >= 5:                # chaque palier coûte une image complète (petit accroc à l'écran) : peu de paliers, et aucun au-dessus du débit que la vidéo utilise vraiment
                 self.calm = 0
-                self.rate_cap = None if self.rate_cap * 1.5 > 20_000_000 else self.rate_cap * 1.5
-                self.enc, self.need_key = None, True
+                self.rate_cap = None if self.rate_cap * 2.5 > (30_000_000 if self.quality >= 80 else 12_000_000) * self.rate_scale else self.rate_cap * 2.5
+                self.renew, self.need_key = True, True
 
     def apply_level(self, level: int, reason: str = "") -> None:
         lv = LEVELS[level]
@@ -413,7 +538,7 @@ class Stream:
         self.width_scale, self.quality = lv.width, max(30, quality + lv.quality)
         self.still_quality = quality if level <= 2 else max(80, self.quality)   # l'image nette au repos garde sa qualité tant que le réseau n'est pas vraiment mauvais
         self.fps, self.rate_scale = (fps if lv.fps is None else min(fps, lv.fps)), lv.rate
-        self.enc, self.need_key = None, True            # nouvel encodeur au bon débit, et image complète fraîche
+        self.renew, self.need_key = True, True            # nouvel encodeur au bon débit, et image complète fraîche
         if hasattr(self.source, "refresh"):
             self.source.refresh()
         self.telemetry.target_fps = min(165, self.fps)
@@ -448,35 +573,53 @@ class Stream:
         h, w = max(2, img.shape[0] & ~1), max(2, img.shape[1] & ~1)
         data, _ = capture.encode(capture.Frame(np.ascontiguousarray(img[:h, :w]), w, h), quality=quality, size=self.out_size(img))
         self._geometry(self.out_size(img))
+        self.still_bytes = len(data)
         self._send(JPEG, data)
+
+    def _light(self, img):
+        """Version réduite et très compressée, que le téléphone agrandit : elle montre tout de suite le changement."""
+        h, w = max(2, img.shape[0] & ~1), max(2, img.shape[1] & ~1)
+        size = self.out_size(img)
+        data, _ = capture.encode(capture.Frame(np.ascontiguousarray(img[:h, :w]), w, h), quality=LIGHT_QUALITY, size=(max(2, round(size[0] * LIGHT)), max(2, round(size[1] * LIGHT))))
+        self._geometry(size)
+        self._send(JPEG, data, "légère")
+
+    def _burst(self) -> int:
+        """Poids permis pour une image vidéo complète : un cinquième de seconde de réseau."""
+        return 60_000 if self.speed is None else int(max(24_000, self.speed * 0.2))
 
     def _video(self, img) -> bool:
         size = self.out_size(img)
         try:
-            if self.enc is None or self.need_key or (self.enc.width, self.enc.height) != size:
-                self.need_key, self.enc = False, None
+            force, self.need_key = self.need_key, False     # lus avant de construire : une demande arrivée pendant ce temps vaudra pour l'image suivante
+            fresh = self.renew or self.enc is None or (self.enc.width, self.enc.height) != size or (force and not self.enc.can_force)
+            if fresh:
+                self.renew, self.enc = False, None
                 if self.hevc:
                     try:
-                        self.enc = H264(*size, sharp=self.quality >= 80, fps=self.fps, rate_scale=self.rate_scale * 0.7, codec="hevc", max_rate=self.rate_cap)   # H.265 : ~30 % de débit en moins
+                        self.enc = H264(*size, sharp=self.quality >= 80, fps=self.fps, rate_scale=self.rate_scale * 0.7, codec="hevc", max_rate=self.rate_cap, burst=self._burst())   # H.265 : ~30 % de débit en moins
                     except RuntimeError:
                         self.hevc = False
                         self.telemetry.event("H.265 indisponible sur cette carte : retour à H.264")
                 if self.enc is None and self.av1:
                     try:
-                        self.enc = H264(*size, sharp=self.quality >= 80, fps=self.fps, rate_scale=self.rate_scale * 0.7, codec="av1", max_rate=self.rate_cap)   # AV1 : ~30 % de débit en moins
+                        self.enc = H264(*size, sharp=self.quality >= 80, fps=self.fps, rate_scale=self.rate_scale * 0.7, codec="av1", max_rate=self.rate_cap, burst=self._burst())   # AV1 : ~30 % de débit en moins
                     except RuntimeError:
                         self.av1 = False
                         self.telemetry.event("AV1 indisponible sur cette carte : retour à H.264")
                 if self.enc is None:
-                    self.enc = H264(*size, sharp=self.quality >= 80, fps=self.fps, rate_scale=self.rate_scale, max_rate=self.rate_cap)
+                    self.enc = H264(*size, sharp=self.quality >= 80, fps=self.fps, rate_scale=self.rate_scale, max_rate=self.rate_cap, burst=self._burst())
                 if self.enc.name != self.last_encoder:
                     self.telemetry.event(f"encodeur {self.enc.name}")
                     self.last_encoder = self.enc.name
             if size == (img.shape[1] & ~1, img.shape[0] & ~1):
                 img = np.ascontiguousarray(img[:size[1], :size[0]])
             t0 = time.perf_counter()
-            data, key = self.enc.encode(img)
+            data, key = self.enc.encode(img, force and not fresh)
+            if force and not fresh and not key:             # la carte n'a pas suivi la demande : on refait l'encodeur à la prochaine image
+                self.renew = self.need_key = True
             self.work_ms = (time.perf_counter() - t0) * 1000
+            self.telemetry.stalled += max(0.0, self.work_ms - 100)
         except Exception as e:
             log.info("[flux] vidéo impossible, retour aux images (%s)", e)
             self.telemetry.event(f"vidéo abandonnée ({self.enc.name if self.enc else 'encodeur indisponible'}) : retour aux images")
@@ -486,7 +629,7 @@ class Stream:
             return True
         self._geometry(size)
         if key:
-            self.emit({"type": "codec", "codec": AV1_CODEC if self.enc.codec == "av1" else HEVC_CODEC if self.enc.codec == "hevc" else codec_string(data) or "avc1.42002a"})
+            self.emit({"type": "codec", "codec": AV1_CODEC if self.enc.codec == "av1" else HEVC_CODEC if self.enc.codec == "hevc" else codec_string(data) or "avc1.42002a", "fresh": fresh, "n": self.seq + 1})
         self._send(KEY if key else DELTA, data)
         return True
 
@@ -505,8 +648,10 @@ class Stream:
             self.emit(None)
 
     def _loop(self):
+        small_changes = deque(maxlen=MOTION_COUNT)
         changes, due, cursor_at, changed_at, draft, seen, told, draft_t = deque(maxlen=MOTION_COUNT), 0.0, 0.0, time.perf_counter(), None, False, False, 0.0
-        black_at, prev, motion_until, small_at, vref = 0.0, None, 0.0, 0.0, None
+        black_at, prev, motion_until, small_at, vref, film_until = 0.0, None, 0.0, 0.0, None, 0.0
+        jam = False          # des grosses images viennent de bloquer la file
         self.prefetch = Prefetch(self.source, lambda: max(30, self.fps))
         while not self.stop.is_set():
             rect = winapi.get_rect(self.hwnd)
@@ -532,13 +677,16 @@ class Stream:
                 if (pos, shape) != self.cursor:
                     self.cursor = (pos, shape)
                     self.emit({"type": "cursor", "x": pos[0] if pos else None, "y": pos[1] if pos else None, "shape": shape})
-            self._mark_late(now, self.seq - self.acked >= self.max_pending())
+            self._mark_late(now, self.seq - self.acked >= self.max_pending() or self._jammed())
+            self._watch_block()
             self._regulate(now)
             if self._late():            # le téléphone n'a pas fini : on attend, la prochaine capture sera la plus récente
                 if now < motion_until + 2:
                     motion_until = now + HOLD      # une vidéo ralentie par le réseau reste une vidéo : sinon chaque capture espacée partirait en grosse image nette, ce qui aggrave tout
+                jam = jam or self._jammed()
                 self.wake.clear()
                 self.wake.wait(0.005)
+                self.telemetry.waited += (time.perf_counter() - now) * 1000
                 continue
             if now < due:
                 rest = due - now
@@ -546,6 +694,8 @@ class Stream:
                     time.sleep(min(rest - 0.0015, 0.008))   # le réveil de Windows est imprécis (≈1 ms de retard) : on s'arrête un peu avant
                 continue                                    # et on tourne à vide le dernier instant : indispensable pour tenir 120 images/s
             img = self.prefetch.take(rect)
+            if self.prefetch.slow_ms:
+                self.telemetry.stalled, self.prefetch.slow_ms = self.telemetry.stalled + self.prefetch.slow_ms, 0.0
             if img is not None and now >= black_at:   # image entièrement noire (vidéo protégée contre la capture, fenêtre vide) : à signaler
                 black_at = now + 0.5
                 if img[::8, ::8, :3].any():
@@ -553,7 +703,8 @@ class Stream:
                 elif self.dark_since is None:
                     self.dark_since = now
             if img is None:
-                if draft is not None and now - changed_at > SETTLE:
+                rest = SETTLE + min(0.3, (self._cost() or 0.0) / 2)   # réseau lent : on s'assure un peu plus longtemps que ça ne bouge plus
+                if draft is not None and now - changed_at > (FILM_SETTLE if now < film_until and now - inputs.last_input > 2 else rest) and (not self._busy() or now - changed_at > 1.5):   # la légère d'abord arrivée, puis la nette
                     self.t_cap = draft_t
                     self._jpeg(draft, self.still_quality)
                     draft = None
@@ -563,22 +714,38 @@ class Stream:
             due = max(due + 1 / self.fps, now)
             self.t_cap = draft_t = now_ms()
             changed_at = now
-            big, prev = changed_fraction(prev, img) >= MOTION_AREA, img
+            frac = changed_fraction(prev, img)
+            big, prev = frac >= MOTION_AREA, img
             if big:
                 changes.append(now)
-            if len(changes) == MOTION_COUNT and now - changes[0] < max(MOTION_SPAN, (MOTION_COUNT + 1) / self.fps):   # à 12 images/s, 5 changements demandent plus de 0,3 s
+            elif frac > 0 and (now - inputs.last_input < 0.4 or frac >= SOFT_AREA or now < film_until):                                 # petite zone qui bouge pendant que le doigt agit (rectangle de sélection, fenêtre qu'on glisse) : c'est du mouvement ; un indicateur qui tourne seul, non
+                small_changes.append(now)
+                if len(small_changes) == MOTION_COUNT and now - small_changes[0] < MOTION_SPAN:
+                    changes.extend(small_changes); small_changes.clear()
+            resumed = now < film_until and len(changes) >= 2 and now - changes[-1] < 0.05 and changes[-1] - changes[-2] < 0.15   # la vidéo reprend après une pause : inutile d'attendre 5 grosses images
+            resumed = resumed or (big and now < film_until and now - inputs.last_input > 2)   # film regardé sans toucher à l'écran : dès la première image
+            if resumed or len(changes) == MOTION_COUNT and now - changes[0] < max(MOTION_SPAN, (MOTION_COUNT + 1) / self.fps):   # à 12 images/s, 5 changements demandent plus de 0,3 s
+                if big or frac >= SOFT_AREA:
+                    film_until = now + FILM_MEMORY
                 motion_until = now + HOLD                  # vrai mouvement : on reste en vidéo même si ça ralentit un instant
+            if jam and (big or frac >= SOFT_AREA):         # le réseau n'écoule pas les images nettes et ça bouge encore : la vidéo est 20 fois plus légère (l'attente a espacé les captures, on ne verra pas 5 changements rapprochés)
+                motion_until, film_until = now + HOLD, now + FILM_MEMORY
+            jam = False
             if now < motion_until:
                 draft = img
-                if self.enc is not None and not self.need_key and not real_change(vref, img):
+                if self.enc is not None and not self.need_key and not self.renew and not real_change(vref, img):
                     continue                                  # même image qu'avant (bruit de capture) : rien à envoyer
                 vref = img
                 if not (self.video and self._video(img)):
                     self._jpeg(img, min(self.quality, 72))
             elif big:
-                draft = None
-                self._jpeg(img, self.still_quality)
-            elif now - small_at >= SMALL_EVERY:            # petit élément isolé (curseur, indicateur) : image nette, mais pas plus de 4 par seconde
+                if self._light_first():
+                    draft = img
+                    self._light(img)
+                else:
+                    draft = None
+                    self._jpeg(img, self.still_quality)
+            elif now - small_at >= max(SMALL_EVERY, min(1.0, 1.5 * (self._cost() or 0.0))):            # petit élément isolé (curseur, indicateur) : image nette, mais pas plus de 4 par seconde
                 draft, small_at = None, now
                 self._jpeg(img, self.still_quality)
             else:

@@ -66,7 +66,7 @@ def main() -> None:
     traces = [p for p in out.rglob("*") if p.is_file() and me and re.search(rb"Users[\\/]+" + re.escape(me), p.read_bytes(), re.I)]
     if traces:
         sys.exit(f"Chemins personnels dans le paquet : {traces[:5]}")
-    secrets = [p for p in out.rglob("*") if p.name in (".token", ".pin", ".devices.json", ".windows.json", ".rotation.json") or p.suffix == ".keystore"]
+    secrets = [p for p in out.rglob("*") if p.name in (".token", ".pin", ".devices.json", ".windows.json", ".rotation.json", ".suivi.json") or p.suffix == ".keystore"]
     if secrets:
         sys.exit(f"Fichiers privés dans le paquet : {secrets}")
 

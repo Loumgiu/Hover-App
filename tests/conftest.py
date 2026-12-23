@@ -24,6 +24,16 @@ def pin_isole(tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def suivi_isole(tmp_path):
+    """Les tests n'écrivent jamais dans le vrai suivi."""
+    from app import suivi
+    from app.main import app
+    avant, app.state.suivi = app.state.suivi, suivi.Suivi(tmp_path / "suivi.json")
+    yield app.state.suivi
+    app.state.suivi = avant
+
+
+@pytest.fixture(autouse=True)
 def telephones_isoles(tmp_path):
     """Les tests n'utilisent jamais les vrais téléphones associés, ni le réglage de l'ancien accès par lien."""
     from app import devices

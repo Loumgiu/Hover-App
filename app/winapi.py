@@ -85,6 +85,12 @@ def _is_app_window(hwnd: int) -> bool:
     return True
 
 
+def process_name(hwnd: int) -> str:
+    """Nom court du programme d'une fenêtre : « opera »."""
+    exe = _process_path(hwnd).replace("/", "\\").rsplit("\\", 1)[-1]
+    return exe.rsplit(".", 1)[0][:40] or "programme"
+
+
 def list_windows() -> list[dict]:
     result: list[dict] = []
 

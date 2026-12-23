@@ -35,7 +35,12 @@ class INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", _U)]
 
 
+last_input = 0.0   # dernier envoi d'une action du téléphone (sert à savoir si un petit changement à l'écran vient de lui)
+
+
 def _send(*inputs: INPUT) -> None:
+    global last_input
+    last_input = time.perf_counter()
     arr = (INPUT * len(inputs))(*inputs)
     _user32.SendInput(len(inputs), arr, ctypes.sizeof(INPUT))
 

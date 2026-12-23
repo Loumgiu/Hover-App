@@ -89,7 +89,9 @@ def test_ws_recoit_geometrie_et_image():
         while geo["type"] in ("hello", "input", "win", "cursor", "state"):   # annonces du serveur, ou un champ de saisie actif sur le vrai bureau
             geo = ws.receive_json()
         assert geo["type"] == "geometry" and geo["width"] <= 400
-        assert ws.receive_bytes()[:2] == b"\xff\xd8"
+        while "text" in (m := ws.receive()):       # quelqu'un utilise le PC : une annonce peut aussi passer avant la première image
+            assert json.loads(m["text"])["type"] in ("input", "win", "cursor", "state", "geometry")
+        assert m["bytes"][:2] == b"\xff\xd8"
 
 
 # ---- Mode Trackpad ----
@@ -217,3 +219,20 @@ def test_image_redemandee_par_nack_est_renvoyee_telle_quelle():
             if m.get("bytes"):
                 ws.send_json({"t": "ack", "n": int.from_bytes(m["bytes"][1:5], "big")})
         raise AssertionError("l'image redemandée n'est pas revenue")
+
+
+def test_demande_arrivee_par_les_deux_liaisons_n_est_traitee_qu_une_fois(monkeypatch):
+    """Le téléphone envoie ses demandes par UDP et par WebSocket : le double ne doit pas refaire d'image complète."""
+    import time as t
+    from app import video
+    demandes = []
+    monkeypatch.setattr(video.Stream, "key", lambda self: demandes.append(1))
+    wins = [w for w in winapi.list_windows() if winapi.get_rect(w["hwnd"])]
+    with client.websocket_connect(f"/ws/{wins[0]['hwnd']}?token={TOKEN}&max_width=400&v=2") as ws:
+        for m in ({"t": "keyframe", "k": 7}, {"t": "keyframe", "k": 7}, {"t": "keyframe", "k": 8}, {"t": "keyframe"}, {"t": "keyframe"}):   # sans numéro : ancien téléphone
+            ws.send_json(m)
+        fin = t.monotonic() + 3
+        while len(demandes) < 4 and t.monotonic() < fin:
+            t.sleep(0.05)
+        t.sleep(0.2)
+    assert len(demandes) == 4

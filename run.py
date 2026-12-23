@@ -72,8 +72,13 @@ if __name__ == "__main__":
     ts_ip = dns = None
     try:
         if cli:
-            ts_ip = tailnet.get_ip(cli)
-            dns = tailnet.get_dns_name(cli)
+            try:
+                ts_ip = tailnet.get_ip(cli)
+                dns = tailnet.get_dns_name(cli)
+            except tailnet.TailscaleError as e:
+                if a.tailscale_only or a.https:
+                    raise
+                print(f"  Tailscale pas prêt ({e}) : Hover démarre quand même.")
         elif a.tailscale_only or a.https:
             raise tailnet.TailscaleError("Tailscale n'est pas installé.")
         host = tailnet.choose_host(a.host, a.tailscale_only, ts_ip)

@@ -24,6 +24,10 @@ button { font: 600 16px/22px Figtree, sans-serif; color: inherit; border: 0; bor
 #err { color: #ffb9a8; } #legWarn { background: #ffb9a8; color: #3a0f06; border-radius: 16px; padding: 14px 18px; }
 #far { border-top: 1px solid #285863; padding-top: 18px; display: flex; flex-direction: column; gap: 14px; } #far h2 { margin: 0; } #far a, #far button { align-self: flex-start; display: inline-block; text-decoration: none; font-weight: 600; color: #35100a; background: #ff6a4d; border-radius: 14px; padding: 11px 20px; }
 #far ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; } #far li { display: flex; gap: 16px; align-items: center; justify-content: space-between; } #far img { width: 112px; height: 112px; border-radius: 8px; flex: none; } #far summary { cursor: pointer; font-weight: 600; min-height: 32px; } #far details li { margin-top: 10px; }
+#suivi .se { border-top: 1px solid #285863; } #suivi summary { list-style: none; cursor: pointer; padding: 14px 0; display: grid; gap: 7px; } #suivi summary::-webkit-details-marker { display: none; }
+#suivi .hd { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; } #suivi .hd small { flex: none; }
+#suivi .fr { display: flex; gap: 2px; height: 14px; } #suivi .fr i { flex: 1; border-radius: 2px; background: #285863; } #suivi .fr .s1 { background: #74d9b4; } #suivi .fr .s2 { background: #f2c766; } #suivi .fr .s3 { background: #ff6a4d; }
+#suivi .dt { padding: 0 0 16px; display: grid; gap: 4px; } #suivi .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 5px 0 12px; } #suivi .lg i:first-child { margin-left: 0; }
 </style></head><body><main>
 <header><h1>h<i>o</i>ver</h1><span id="st" class="mu">Actif</span></header>
 <p id="err" role="alert" hidden></p>
@@ -49,10 +53,13 @@ button { font: 600 16px/22px Figtree, sans-serif; color: inherit; border: 0; bor
   </div>
   <style>.step{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center}.step svg{width:150px;height:auto}.step p{margin:0;font-size:13px;color:#b7c2d9}@media(max-width:520px){.step{grid-template-columns:1fr}.step svg{width:100%}}</style></section>
 <section><h2>Téléphones associés</h2><div id="list"></div></section>
+<section id="suivi"><h2>Suivi du téléphone</h2><p class="mu"><small>Noté tout seul dès qu'une fenêtre est ouverte sur le téléphone. Clique sur une ligne pour le détail.</small></p>
+  <p class="mu lg"><small><i style="background:#74d9b4"></i>fluide<i style="background:#f2c766"></i>en retard<i style="background:#ff6a4d"></i>image figée<i style="background:#285863"></i>écran calme</small></p>
+  <div id="suiviList"></div><button id="suiviDel" hidden>Effacer le suivi</button></section>
 <section id="far" hidden><h2>Hors de chez toi, en 4G ou 5G</h2><p id="farTxt" class="mu"></p>
   <a id="farGet" href="https://tailscale.com/download/windows" target="_blank" rel="noreferrer" hidden>Installer Tailscale</a><button id="farOpen" hidden>Ouvrir Tailscale</button>
   <details id="farPhone" hidden><summary>Préparer le téléphone</summary><ol><li><span>1. Scanne pour installer Tailscale, puis connecte-toi avec <b>le même compte</b> que sur ce PC.</span><img src="/pc/store.svg" alt="QR code : Tailscale sur le Play Store"></li><li><span>2. Associe ensuite le téléphone ici. S'il l'était déjà avant Tailscale, associe-le de nouveau : il apprendra l'adresse à utiliser partout.</span></li></ol></details></section>
-<section class="opt"><div><b>Diagnostic</b><br><small class="mu" id="diagTxt">Un rapport anonyme (sans mot de passe ni adresse) à coller pour comprendre un souci de fluidité.</small></div><button id="diag">Copier</button></section>
+<section class="opt"><div><b>Diagnostic</b><br><small class="mu" id="diagTxt">Un rapport anonyme (sans mot de passe ni adresse), avec les 3 dernières séances du suivi.</small></div><button id="diag">Copier</button></section>
 <section class="opt"><div><b>Ancien accès par lien</b><br><small class="mu" id="legTxt"></small></div><button id="leg"></button></section>
 </main><script>
 const $ = id => document.getElementById(id); let net = 'lan', qr = null, last = null, legacy = true, known = null, sure = null, armed = 0;
@@ -99,5 +106,30 @@ $('farOpen').onclick = async () => { try { await call('tailscale', 'POST'); fail
 $('net').onclick = e => { const b = e.target.closest('button'); if (b) { net = b.dataset.n; drawQr(); } };
 $('diag').onclick = async () => { try { const t = (await call('diagnostic')).text; await navigator.clipboard.writeText(t); $('diagTxt').textContent = 'Copié : colle-le dans un message.'; fail(); } catch (e) { fail(e); } };
 $('leg').onclick = async () => { try { await call('legacy', 'POST', { on: !legacy }); fail(); } catch (e) { fail(e); } tick(); };
-tick(); setInterval(tick, 1500);
+const APPS = { chrome: 'Chrome', msedge: 'Edge', opera: 'Opera', firefox: 'Firefox', explorer: 'Explorateur' };
+const long = s => s < 60 ? s + ' s' : Math.floor(s / 60) + ' min' + (s % 60 && s < 600 ? ' ' + s % 60 + ' s' : ''), hour = (t, sec) => new Date(t * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', ...(sec ? { second: '2-digit' } : {}) });
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const WHY = { 'réseau': 'le réseau', coupure: 'connexion coupée', 'téléphone': 'le téléphone', pc: 'le PC' };
+let openRows = new Set(), wipe = 0;
+async function follow() {
+  if (document.hidden) return; let list; try { list = (await call('suivi')).seances; } catch (e) { return; }
+  const key = JSON.stringify(list), box = $('suiviList'); if (box.dataset.k === key) return; box.dataset.k = key; box.textContent = ''; $('suiviDel').hidden = !list.length;
+  if (!list.length) box.append(el('p', 'mu', "Rien pour l'instant : ouvre une fenêtre sur ton téléphone."));
+  for (const s of list) {
+    const d = el('details', 'se'), sum = el('summary'), hd = el('div', 'hd'), fr = el('div', 'fr'), today = new Date(s.debut * 1000).toDateString() === new Date().toDateString();
+    d.open = openRows.has(s.debut); d.ontoggle = () => { d.open ? openRows.add(s.debut) : openRows.delete(s.debut); };
+    const name = APPS[s.app] || s.app.charAt(0).toUpperCase() + s.app.slice(1);
+    hd.append(el('b', '', name), el('small', 'mu', s.ouverte ? 'En direct · ' + long(s.duree) : (today ? '' : new Date(s.debut * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ') + hour(s.debut) + ' · ' + long(s.duree)));
+    for (const b of s.bandes) fr.append(el('i', 's' + b)); fr.setAttribute('role', 'img'); fr.setAttribute('aria-label', s.phrase);
+    sum.append(hd, fr, el('small', '', s.phrase)); d.append(sum);
+    const dt = el('div', 'dt'), p = s.dernier;
+    dt.append(el('small', 'mu', [s.trajet, s.reseau, s.udp ? 'liaison rapide (UDP)' : 'liaison standard'].filter(Boolean).join(' · ')));
+    if (p) dt.append(el('small', 'mu', (s.ouverte ? 'En ce moment : ' : 'Dernière mesure : ') + `${p[1]} images/s, retard ${p[2] ?? '–'} ms, ${(p[3] / 1000).toFixed(1).replace('.', ',')} Mbit/s, aller-retour ${p[4] ?? '–'} ms`));
+    if (s.trous_son) dt.append(el('small', 'mu', `Son : ${s.trous_son} petite${s.trous_son > 1 ? 's' : ''} coupure${s.trous_son > 1 ? 's' : ''}`));
+    for (const [t, ms, c] of s.gels) dt.append(el('small', '', `${hour(t, true)} : figée ${(ms / 1000).toFixed(1).replace('.', ',')} s, à cause de : ${WHY[c] || c}`));
+    d.append(dt); box.append(d);
+  }
+}
+$('suiviDel').onclick = async () => { const b = $('suiviDel'); if (!wipe) { b.textContent = 'Confirmer : tout effacer'; wipe = setTimeout(() => { wipe = 0; b.textContent = 'Effacer le suivi'; }, 4000); return; } clearTimeout(wipe); wipe = 0; b.textContent = 'Effacer le suivi'; try { await call('suivi', 'DELETE'); fail(); } catch (e) { fail(e); } follow(); };
+tick(); setInterval(tick, 1500); follow(); setInterval(follow, 2000);
 </script></body></html>

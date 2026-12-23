@@ -10,6 +10,7 @@ import time
 from collections import deque
 
 KEEP = 900          # images gardées en attente de la réponse du téléphone (≈ 10 s à 90 images/s)
+FREEZE = 200        # ms sans nouvelle image, alors que ça bouge : le téléphone voit l'image figée
 WINDOW = 2.0        # secondes glissantes utilisées pour les chiffres affichés
 
 
@@ -58,14 +59,20 @@ class Telemetry:
         self.events: list[str] = []         # bascules d'encodeur ou de capture
         self.prev: tuple[float, float, float] | None = None    # (capture, réception, affichage) de l'image affichée juste avant, pour repérer les à-coups
         self.gaps = {k: [0, 0, 0] for k in ("cap", "rx", "show")}   # par étape : [écarts > 50 ms, écarts > 100 ms, écarts > 250 ms] entre deux images consécutives en plein mouvement
+        self.freezes: list[tuple[float, str]] = []   # gels pas encore relevés : (durée en ms, cause)
+        self.waited = self.stalled = 0.0    # temps cumulé (ms) où le PC attendait le téléphone, et où il était lui-même bloqué
+        self.sums: dict[int, tuple[float, float]] = {}   # n -> ces deux cumuls à l'envoi de l'image
+        self.fprev = None                   # (capture, réception, affichage, cumuls) de l'image affichée juste avant
         self.moving = 0                     # images comptées en plein mouvement
 
     # ---- côté PC ----
     def frame_sent(self, n: int, t_cap: float, t_enc: float, t_send: float, size: int, work: float = 0.0) -> None:
         self.sent[n] = (t_cap, t_enc, t_send, size, work)   # work : durée de l'encodeur seul (ms)
+        self.sums[n] = (self.waited, self.stalled)
         self.order.append(n)
         while len(self.order) > KEEP:
-            self.sent.pop(self.order.popleft(), None)
+            old = self.order.popleft()
+            self.sent.pop(old, None), self.sums.pop(old, None)
         self.n_sent += 1
         now = time.perf_counter()
         self.sends.append((now, size))
@@ -87,6 +94,7 @@ class Telemetry:
             if sent is None or not (rx <= dec + 1 and dec <= show + 1):
                 continue
             t_cap, t_enc, t_send, _, work = sent
+            self._freeze(t_cap, rx, show, self.sums.pop(n, (0.0, 0.0)), len(row) > 4 and row[4])
             m = {"enc": t_enc - t_cap, "work": min(work, t_enc - t_cap), "dec": dec - rx, "show": show - dec}
             if off is not None:
                 m["transit"] = rx + off - t_send
@@ -114,6 +122,25 @@ class Telemetry:
             self._sec_count += 1
         while self.window and now - self.window[0][0] > WINDOW:
             self.window.popleft()
+
+    def _freeze(self, cap: float, rx: float, show: float, sums: tuple[float, float], fresh) -> None:
+        """L'image est-elle restée figée avant celle-ci, et à cause de quoi ? fresh : l'écran du téléphone était éteint ou Hover caché, on ne compte pas."""
+        prev, self.fprev = self.fprev, (cap, rx, show, sums)
+        if prev is None or fresh or show - prev[2] < FREEZE or cap <= prev[0]:   # même instant de capture : c'est la version nette de l'image déjà affichée
+            return
+        gap, g_cap, g_rx = show - prev[2], cap - prev[0], rx - prev[1]
+        if g_cap >= 0.6 * gap:                      # aucune image capturée pendant ce temps : attente du réseau, PC bloqué, ou simplement rien n'a bougé
+            wait, stall = sums[0] - prev[3][0], sums[1] - prev[3][1]
+            if max(wait, stall) < 0.5 * g_cap:
+                return
+            cause = "réseau" if wait >= stall else "pc"
+        else:
+            cause = "réseau" if g_rx >= 0.6 * gap else "téléphone"
+        self.freezes.append((gap, cause))
+
+    def take_freezes(self) -> list[tuple[float, str]]:
+        out, self.freezes = self.freezes, []
+        return out
 
     # ---- ce qu'on affiche ----
     def snapshot(self) -> dict:

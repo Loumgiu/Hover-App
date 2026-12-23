@@ -27,7 +27,7 @@ def is_local(request: Request) -> bool:
     return client in mine and (request.url.hostname or "") in mine | {"localhost"}
 
 
-def make_router(devices, diagnostic=None) -> APIRouter:
+def make_router(devices, diagnostic=None, suivi=None) -> APIRouter:
     """devices : fonction qui renvoie le registre des téléphones. diagnostic : fonction asynchrone qui renvoie le rapport à copier."""
     r, cache = APIRouter(include_in_schema=False), {"at": -1e9, "ts": None, "net": "absent"}
 
@@ -83,6 +83,20 @@ def make_router(devices, diagnostic=None) -> APIRouter:
         if diagnostic is None:
             raise HTTPException(status_code=404, detail="Diagnostic indisponible")
         return {"text": await diagnostic()}
+
+    @r.get("/pc/suivi")
+    async def follow(request: Request):
+        """Séances suivies : comment l'image est arrivée sur le téléphone."""
+        guard(request)
+        return {"seances": suivi().view() if suivi else []}
+
+    @r.delete("/pc/suivi")
+    async def forget(request: Request):
+        guard(request)
+        suivi().clear()
+        if text := suivi().dump():
+            await asyncio.to_thread(suivi().write, text)
+        return {}
 
     @r.post("/pc/tailscale")
     async def tailscale(request: Request):

@@ -148,6 +148,9 @@
   #hq { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; pointer-events: none; }   /* image fixe agrandie en haute qualité, à la résolution de l'écran */
   #wrap { position: relative; margin: auto; flex: none; }   /* centrée quand elle tient, défilable quand elle est zoomée */
   canvas { display: block; width: 100%; height: auto; touch-action: none; background: #000; }
+  /* Lecteur natif : la vidéo est affichée par le téléphone SOUS la page, qui devient transparente à cet endroit. Les zones de commande reprennent le fond de la page. */
+  html.nat body, html.nat #stage, html.nat #screen { background: transparent !important; }
+  html.nat :is(#pad, #keys, #bar, #browserBar, #nav) { background: var(--pageBg); }
   #cursor { position: absolute; width: 16px; height: 24px; pointer-events: none; display: none; transform: translate(-2px, -2px);
             background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 24'%3E%3Cpath d='M2 2v17.4l4.5-4 3.1 6.9 3-1.4-3.1-6.7H15z' fill='white' stroke='black' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat 0 0 / contain;
             filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); }
@@ -155,14 +158,17 @@
                transform: translate(calc(var(--hx) * -1px), calc(var(--hy) * -1px)) rotate(var(--rot, 0deg)); transform-origin: calc(var(--hx) * 1px) calc(var(--hy) * 1px); }
   #cursor.sh.spin { animation: spinCursor .9s linear infinite; }
   @keyframes spinCursor { to { transform: translate(calc(var(--hx) * -1px), calc(var(--hy) * -1px)) rotate(360deg); } }
-  #pad { display: none; height: 44dvh; gap: 10px; padding: 2px 12px 12px; grid-template-columns: 1fr 50px; grid-template-rows: 1fr 56px; }
+  #pad { display: none; height: var(--padH, 44dvh); gap: 10px; padding: 2px 12px 12px; grid-template-columns: 1fr 50px; grid-template-rows: 1fr 56px; }
   #view.pad #pad { display: grid; }
+  #pad { position: relative; } #padGrip { display: none; position: absolute; top: -18px; left: 50%; transform: translateX(-50%); width: 140px; height: 36px; touch-action: none; padding: 0; border: 0; background: none; box-shadow: none; z-index: 3; }
+  #view.pad #padGrip { display: block; } #padGrip i { display: block; width: 52px; height: 6px; margin: 15px auto; border-radius: 3px; background: var(--muted); opacity: .7; }
+  @media (orientation: landscape) and (max-height: 520px) { #padGrip { display: none !important; } }
   /* surface tactile : fond quadrillé de points, halo sous le doigt */
   #padArea, #scrollStrip { touch-action: none; user-select: none; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 24px; background-color: var(--field);
                            box-shadow: inset 0 2px 10px rgba(0, 0, 0, .18), 0 1px 0 rgba(255, 255, 255, .05); }
   #padArea { background-image: radial-gradient(circle at var(--tx, 50%) var(--ty, 50%), color-mix(in srgb, var(--accent) 0%, transparent) 0, transparent 0), radial-gradient(var(--pad-hint) 1px, transparent 1.3px); background-size: auto, 22px 22px; background-position: 0 0, center; transition: background-color .2s; }
   #padArea.touching { background-image: radial-gradient(circle 110px at var(--tx) var(--ty), color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%), radial-gradient(var(--pad-hint) 1px, transparent 1.3px); }
-  #padArea::after { content: 'Glisse pour bouger  ·  Tape pour cliquer  ·  Deux doigts pour défiler\A Appui long : clic droit  ·  Appui long puis glisse : sélectionner'; white-space: pre; text-align: center; font-size: 12.5px; line-height: 1.9; letter-spacing: .1px; position: absolute; inset: auto 0 18px; color: var(--muted); opacity: .8; pointer-events: none; transition: opacity .6s; }
+  #padArea::after { content: 'Glisse : bouger  ·  Tape : cliquer\A Deux doigts : défiler\A Appui long : clic droit\A Appui long puis glisse : sélectionner'; white-space: pre; text-align: center; font-size: 12.5px; line-height: 1.9; letter-spacing: .1px; position: absolute; inset: auto 0 18px; color: var(--muted); opacity: .8; pointer-events: none; transition: opacity .6s; }
   #pad.used #padArea::after { opacity: 0; }
   /* rail de défilement */
   #scrollStrip { border-radius: 25px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%237d8aa5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 8l6-6 6 6'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%237d8aa5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center 18px, center calc(100% - 18px); }
@@ -211,6 +217,7 @@
   @media (orientation: portrait) {
     #view.pad.desk #stage { flex: none; height: var(--deskH, auto); }
     #view.pad.desk #pad { flex: 1; height: auto; min-height: 26dvh; }
+    #view.pad.padCustom.desk #stage { flex: 1 1 0; height: auto; min-height: 0; } #view.pad.padCustom.desk #pad { flex: none; height: var(--padH); min-height: 0; }   /* hauteur choisie à la poignée */
   }
   #view.br #wSize, #view.br #wFull, #view.br #fsPad, #view.br #fsSize { display: none; }
   #wSize.on, #fsSize.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
@@ -302,7 +309,7 @@
   .wm i { font-style: normal; }
   #fab svg { display: block; margin: auto; } #fab .x { display: none; }
 </style>
-<link rel="stylesheet" href="/static/skins.css?v=1.17.0">
+<link rel="stylesheet" href="/static/skins.css?v=1.27.2">
 </head>
 <body>
 
@@ -372,7 +379,8 @@
   <div class="card" data-p="video"><h3>Qualité de l'image <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
     <div class="seg"><button id="iqFluide" onclick="setImgQuality('fluide')">Fluide</button><button id="iqNette" onclick="setImgQuality('nette')">Nette</button></div>
     <div class="seg" style="margin-top:8px"><button id="hqOff" onclick="setHq(false)">Texte normal</button><button id="hqOn" onclick="setHq(true)">Texte renforcé</button></div>
-    <p class="hint"><b>Nette</b> : texte plus lisible. <b>Fluide</b> : image légère, pour un Wi-Fi faible. <b>Renforcé</b> : affine le texte quand la fenêtre est plus petite que l'écran. Pris en compte à la prochaine ouverture d'une fenêtre.</p>
+    <div class="seg" id="natBox" style="margin-top:8px;display:none"><button id="natOff" onclick="setNat(false)">Lecteur web</button><button id="natOn" onclick="setNat(true)">Lecteur natif</button></div>
+    <p class="hint"><b>Lecteur natif</b> : le téléphone affiche la vidéo sans passer par la page, donc plus vite. Hover revient seul au lecteur web en cas de souci.<br><b>Nette</b> : texte plus lisible. <b>Fluide</b> : image légère, pour un Wi-Fi faible. <b>Renforcé</b> : affine le texte quand la fenêtre est plus petite que l'écran. Pris en compte à la prochaine ouverture d'une fenêtre.</p>
   </div>
   <div class="card" data-p="video"><h3>Réseau <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
     <div class="seg"><button id="rgAuto" onclick="setRegul('auto')">Auto</button><button id="rgEco" onclick="setRegul('eco')">Économie</button><button id="rgMax" onclick="setRegul('max')">Qualité max</button></div>
@@ -514,12 +522,13 @@
   </div>
   <div id="stage"><div id="wrap"><canvas id="screen"></canvas><canvas id="hq"></canvas><div id="cursor"></div></div></div>
   <div id="pad">
+    <button id="padGrip" aria-label="Régler la hauteur du pavé ou le replier"><i></i></button>
     <div id="padArea"></div>
     <div id="scrollStrip"></div>
     <div id="padBtns">
-      <button onclick="send({t:'cclick',button:'left'})"><span class="lg">Clic </span>gauche</button>
+      <button onclick="padSend({t:'cclick',button:'left'})"><span class="lg">Clic </span>gauche</button>
       <button id="drag" onclick="toggleDrag()">Glisser</button>
-      <button onclick="send({t:'cclick',button:'right'})"><span class="lg">Clic </span>droit</button>
+      <button onclick="padSend({t:'cclick',button:'right'})"><span class="lg">Clic </span>droit</button>
     </div>
   </div>
   <input id="kbCap" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-hidden="true" tabindex="-1">
@@ -557,7 +566,7 @@
   </div>
 </div>
 
-<script src="/static/skins.js?v=1.17.0"></script>
+<script src="/static/skins.js?v=1.27.2"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // nécessaire à l'installation comme application
 // Navigateur mobile intégré (Edge en arrière-plan) : désactivé pour le moment. Mettre true pour le réactiver (le code serveur est conservé).
@@ -644,11 +653,11 @@ function setSync(on) { syncOn = on; localStorage.setItem('rd_sync', on ? '1' : '
 let hudOn = localStorage.getItem('rd_hud') === '1', lastStats = null;
 function setHud(on) { hudOn = on; localStorage.setItem('rd_hud', on ? '1' : '0'); $('hudOn').classList.toggle('on', on); $('hudOff').classList.toggle('on', !on); drawHud(); }
 const ROUTE = { direct: 'Tailscale direct', peer_relay: 'Tailscale relais perso', relay: 'Tailscale relais PARTAGÉ', offline: 'téléphone hors ligne', unknown: 'trajet inconnu', wifi: 'Wi-Fi local (en clair)', local: 'ce PC' };
-// Retard estimé du son sur le PC : file d'attente locale + sortie audio du téléphone + un morceau capturé (46 ms) ; à comparer au « total » de l'image
+// Retard estimé du son sur le PC : file d'attente locale + sortie audio du téléphone + un morceau capturé (10 ms) ; à comparer au « total » de l'image
 function soundParts() {
   if (!aws || !afmt || !actx) return null;
   const q = Math.max(0, anext - actx.currentTime) * 1000, out = ((actx.outputLatency || 0) + (actx.baseLatency || 0)) * 1000;
-  return { q, out, ms: q + out + 46 };
+  return { q, out, ms: q + out + (afmt.chunk || 46) };
 }
 function soundLag() {
   const p = soundParts(); if (p) lastSound = { text: `son ≈ ${Math.round(p.ms)} ms (file ${Math.round(p.q)}, sortie ${Math.round(p.out)})`, at: Date.now() };
@@ -796,7 +805,7 @@ async function updateAuto() {
 async function copyDiagnostic() {
   const b = $('diagBtn');
   try {
-    const r = await api('/api/diagnostic', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stats: lastStats ? { ...lastStats, age: Math.round((Date.now() - lastStats.at) / 1000) } : {}, app: { ui: uiVersion ? new Date(Number(uiVersion) / 1e6).toLocaleString('fr-FR') : '?', apk: window.HoverApp ? 'application Android' : 'navigateur' } }) });
+    const r = await api('/api/diagnostic', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stats: lastStats ? { ...lastStats, age: Math.round((Date.now() - lastStats.at) / 1000) } : {}, app: { ui: uiVersion ? new Date(Number(uiVersion) / 1e6).toLocaleString('fr-FR') : '?', apk: window.HoverApp ? 'application Android ' + (HoverApp.version ? HoverApp.version() : '') + ', lecteur ' + Nat.label() : 'navigateur' } }) });
     const snd = soundLag().trim() || (lastSound && Date.now() - lastSound.at < 30000 ? lastSound.text + ' (relevé il y a ' + Math.round((Date.now() - lastSound.at) / 1000) + ' s)' : ''); await navigator.clipboard.writeText(r.text + '\n' + (snd ? 'Son : ' + snd.replace('\n', ' ') : 'Son : désactivé pendant la mesure') + (syncOn ? '\nImage calée sur le son : oui' : '')); b.textContent = 'Copié ✓'; toast('Diagnostic copié : colle-le dans un message', 2500);
   } catch (e) { b.textContent = 'Échec de la copie'; }
   setTimeout(() => { b.textContent = 'Copier le diagnostic'; }, 2500);
@@ -812,6 +821,8 @@ let imgQuality = localStorage.getItem('rd_iq') === 'fluide' ? 'fluide' : 'nette'
 let smoothOn = localStorage.getItem('rd_smooth') !== '0', udpOn = localStorage.getItem('rd_udp') !== '0';   // l'UDP est essayé par défaut ; il se désactive tout seul si le réseau ne s'y prête pas
 function setSmooth(on) { smoothOn = on; localStorage.setItem('rd_smooth', on ? '1' : '0'); $('smOn').classList.toggle('on', on); $('smOff').classList.toggle('on', !on); }
 function setUdp(on) { udpOn = on; localStorage.setItem('rd_udp', on ? '1' : '0'); $('udpOn').classList.toggle('on', on); $('udpOff').classList.toggle('on', !on); }
+let natOn = localStorage.getItem('rd_nat') !== '0';   // lecteur natif de l'application Android (version 7), s'il existe
+function setNat(on) { natOn = on; localStorage.setItem('rd_nat', on ? '1' : '0'); $('natOn').classList.toggle('on', on); $('natOff').classList.toggle('on', !on); }
 let hevcOn = localStorage.getItem('rd_hevc') === '1';
 function setHevc(on) { hevcOn = on; localStorage.setItem('rd_hevc', on ? '1' : '0'); $('hevcOn').classList.toggle('on', on); $('hevcOff').classList.toggle('on', !on); }
 let av1On = localStorage.getItem('rd_av1') === '1';
@@ -839,7 +850,7 @@ function setHaptic(h) { haptic = h; localStorage.setItem('rd_haptic', h); for (c
 setHaptic(haptic);
 if (window.HoverApp && !HoverApp.haptic) $('hapNote').textContent = 'Installe la dernière version de l\'application Android (version 3) pour que le téléphone puisse vibrer.';
 document.addEventListener('click', e => { if (e.isTrusted && e.target.closest('button, [role="button"], .tile, .face')) buzz('tick'); });
-setBrowserFs(browserFs); setImgQuality(imgQuality); setRegul(regul); setSync(syncOn); setHq(hqOn); setAv1(av1On); setHevc(hevcOn); setUdp(udpOn); setSmooth(smoothOn); if (window.RTCPeerConnection) $('udpBox').style.display = ''; setHud(hudOn);
+setBrowserFs(browserFs); setImgQuality(imgQuality); setRegul(regul); setSync(syncOn); setHq(hqOn); setAv1(av1On); setHevc(hevcOn); setNat(natOn); if (window.HoverApp && HoverApp.videoOpen) $('natBox').style.display = ''; setUdp(udpOn); setSmooth(smoothOn); if (window.RTCPeerConnection) $('udpBox').style.display = ''; setHud(hudOn);
 if (window.HoverApp) $('appCard').style.display = '';
 // Plusieurs PC (application version 5) : nom du PC affiché, et retour à la liste « Mes PC »
 const PC_LABEL = (window.HoverApp && HoverApp.pcName && HoverApp.pcName()) || '';
@@ -1305,7 +1316,7 @@ function toggleMute() { pcPending.muted = !$('pcMute').dataset.on; if (!pcTimer)
 // ---- Vue d'une fenêtre ----
 let carryMode = null;   // format de la fenêtre quittée, reporté sur la suivante quand on change d'onglet
 async function openWindow(w) {
-  current = w; lastWin = w; stopTimer();
+  current = w; lastWin = w; stopTimer(); Nat.cover();
   if (browserFs && !document.fullscreenElement) {   // plein écran du navigateur
     try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) {}
   }
@@ -1381,7 +1392,7 @@ const BANNERS = {
   reconnecting: "Reconnexion… Le réseau est coupé ou le PC est en veille. Hover reprend tout seul dès que c'est possible.",
 };
 function banner(state) { const b = $('banner'); b.textContent = BANNERS[state] || ''; b.classList.toggle('on', !!BANNERS[state]); }
-function closeStream(keepBanner) { qualLevel = 0; viewSent = 0; stopUdp(false); if (!keepBanner) banner(null); drawHud(); clearTimeout(retry); clearTimeout(notice); notice = 0; if (ws) { ws.onclose = null; ws.close(); ws = null; } Video.reset(); }
+function closeStream(keepBanner) { qualLevel = 0; viewSent = 0; stopUdp(false); udpTry = 0; if (!keepBanner) banner(null); drawHud(); clearTimeout(retry); clearTimeout(notice); notice = 0; if (ws) { ws.onclose = null; ws.close(); ws = null; } Video.reset(); }
 // La page émulée prend la forme exacte de la zone d'affichage : on voit tout, sans défilement parasite
 let vpTimer = 0;
 function syncViewport() {
@@ -1481,7 +1492,86 @@ let toastTimer = 0;
 function toast(msg, ms = 3000) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, ms); }
 
 // ---- Son du PC sur le téléphone (le PC se tait pendant ce temps) ----
-let aws = null, actx = null, afmt = null, anext = 0, again = null;
+let aws = null, actx = null, afmt = null, anext = 0, again = null, adec = null, opusOk = false;
+(async () => { try { opusOk = !!window.AudioDecoder && (await AudioDecoder.isConfigSupported({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2 })).supported; } catch (e) { opusOk = false; } })();
+// Réserve de son : 40 ms au départ, agrandie si le réseau fait des trous (150 ms au plus), réduite quand tout va bien
+const snd = { lead: 0.04, min: 9, at: 0, last: 0, calm: 0, holes: 0, mute: 0 };
+function playPcm(ch, n, rate, fill) {
+  if (!actx || !n) return;
+  const t = actx.currentTime, left = anext - t;
+  if (left < 0.004) {                                              // plus rien en réserve
+    if (anext && t - snd.last >= 0.4) { const ms = Math.round((t - anext) * 1000); setTimeout(() => { if (Beat.recent(ms)) snd.mute += ms; }, 300); }   // long silence : panne si la liaison était muette aussi, sinon le PC ne jouait rien
+    if (t - snd.last < 0.4 && anext) { snd.lead = Math.min(0.15, snd.lead + 0.015); snd.calm = 0; snd.holes++; }   // trou en plein son (et non un silence) : réserve trop courte
+    anext = t + snd.lead; snd.min = 9; snd.at = t;
+  } else if (left > snd.lead + 0.12) { snd.last = t; return; }         // trop de retard d'un coup : on jette ce morceau
+  else {
+    snd.min = Math.min(snd.min, left);
+    if (t - snd.at > 2) {                                            // toutes les 2 s : réserve jamais entamée = retard inutile, on saute un morceau
+      const extra = snd.min > snd.lead + 0.015; snd.min = 9; snd.at = t;
+      if (++snd.calm >= 5) { snd.calm = 0; snd.lead = Math.max(0.03, snd.lead - 0.005); }
+      if (extra) { snd.last = t; return; }
+    }
+  }
+  snd.last = t;
+  const buf = actx.createBuffer(ch, n, rate); for (let c = 0; c < ch; c++) fill(buf.getChannelData(c), c);
+  const src = actx.createBufferSource(); src.buffer = buf; src.connect(again); src.start(anext); anext += buf.duration;
+}
+function openOpus(sock) {
+  const d = adec = new AudioDecoder({
+    output: a => { try { if (aws === sock && adec === d) playPcm(a.numberOfChannels, a.numberOfFrames, a.sampleRate, (dst, c) => a.copyTo(dst, { planeIndex: c, format: 'f32-planar' })); } finally { a.close(); } },
+    error: e => { console.warn('son', e); if (adec === d) { adec = null; opusOk = false; if (aws === sock) { try { sock.close(); } catch (x) {} } } },   // illisible ici : on se reconnecte en son brut
+  });
+  d.configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2 }); d.ts = 0;
+}
+// Le son par sa propre liaison UDP : une coupure du réseau ne le retarde plus, il reprend dès que le réseau revient. Le WebSocket reste en secours.
+let audp = null, audpAt = 0, audTry = 0, audTimer = 0;
+function stopSoundUdp() { clearTimeout(audTimer); const u = audp; audp = null; audpAt = 0; if (u) try { u.close(); } catch (e) {} }
+function lostSoundUdp(pc, sock, why) {   // même reprise que pour l'image ; en attendant, le son passe par le WebSocket
+  if (audp !== pc) return;
+  const state = pc.connectionState + '/' + pc.iceConnectionState; stopSoundUdp();
+  if (aws !== sock || sock.readyState !== 1) return;
+  sock.send(JSON.stringify({ t: 'rtc', stop: true, why: why + ' (' + state + ')' }));
+  audTimer = setTimeout(() => { if (aws === sock && !audp && udpOn && sock.readyState === 1) startSoundUdp(sock); }, retryIn(audTry++));
+}
+async function startSoundUdp(sock) {
+  stopSoundUdp();
+  const pc = audp = new RTCPeerConnection({ iceServers: [] }), ch = pc.createDataChannel('a', { ordered: false, maxRetransmits: 0 }); ch.binaryType = 'arraybuffer';
+  let opened = 0;
+  ch.onopen = () => { opened = performance.now(); };
+  ch.onclose = () => lostSoundUdp(pc, sock, 'canal fermé');
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') lostSoundUdp(pc, sock, 'liaison en échec'); };
+  setTimeout(() => { if (!opened) lostSoundUdp(pc, sock, 'pas ouverte en 6 s'); }, 6000);
+  setTimeout(() => { if (audp === pc && opened) audTry = 0; }, 36000);
+  // Remise en ordre : un morceau manquant est attendu 40 ms au plus (il arrive souvent juste après, ou en double dans le suivant), puis on continue sans lui
+  let next = 0, timer = 0; const parts = new Map();
+  const flush = late => {
+    clearTimeout(timer); timer = 0;
+    while (parts.size) {
+      if (!parts.has(next)) {
+        if (!late) { timer = setTimeout(flush, 40, true); return; }
+        const to = Math.min(...parts.keys()), lost = to - next; late = false;
+        if (actx && lost < 10 && anext > actx.currentTime) anext += lost * 0.01;   // court silence à la place du son perdu : la réserve reste intacte
+        next = to;
+      }
+      decodeOpus(parts.get(next)); parts.delete(next); next++;
+    }
+  };
+  ch.onmessage = e => {
+    if (aws !== sock || audp !== pc || !adec) return;
+    sock.lastRx = audpAt = performance.now();
+    const h = new DataView(e.data), n = h.getUint32(0), len = h.getUint16(4);
+    if (!next) next = n;
+    if (n >= next) parts.set(n, e.data.slice(6, 6 + len));
+    if (n - 1 >= next && !parts.has(n - 1) && e.data.byteLength > 6 + len) parts.set(n - 1, e.data.slice(6 + len));
+    if (parts.has(next) || !timer) flush(false);
+  };
+  try {
+    await pc.setLocalDescription(await pc.createOffer()); await iceDone(pc);
+    if (audp === pc && aws === sock && sock.readyState === 1) sock.send(JSON.stringify({ t: 'rtc', sdp: pc.localDescription.sdp }));
+  } catch (e) { lostSoundUdp(pc, sock, 'offre impossible'); }
+}
+function decodeOpus(data) { if (adec) { adec.decode(new EncodedAudioChunk({ type: 'key', timestamp: adec.ts, data })); adec.ts += 10000; } }
+function closeOpus() { stopSoundUdp(); const d = adec; adec = null; if (d) try { d.close(); } catch (e) {} }
 let sndVol = Math.min(1, Math.max(0, parseFloat(localStorage.getItem('rd_vol') ?? '1'))); if (isNaN(sndVol)) sndVol = 1;
 function setVol(v) { sndVol = v; localStorage.setItem('rd_vol', v); $('vol').value = v * 100; $('vol').style.setProperty('--v', v * 100 + '%'); if (again) again.gain.value = v; }
 setVol(sndVol);
@@ -1490,24 +1580,21 @@ function startSound(again_) {   // again_ : reprise après une coupure, on garde
   if (!again_) soundTries = 0;
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   let sock;
-  try { sock = new WebSocket(`${proto}://${location.host}/wsaudio?token=${encodeURIComponent(TOKEN)}&session=${encodeURIComponent(SESSION)}`); }
+  try { sock = new WebSocket(`${proto}://${location.host}/wsaudio?token=${encodeURIComponent(TOKEN)}&session=${encodeURIComponent(SESSION)}${opusOk ? '&opus=1' : ''}`); }
   catch (e) { toast('Son : connexion impossible'); return; }
-  aws = sock; sock.binaryType = 'arraybuffer'; afmt = null; anext = 0; syncMenu(); if (!again_) toast('Son : connexion…');
+  aws = sock; sock.binaryType = 'arraybuffer'; afmt = null; anext = 0; closeOpus(); syncMenu(); if (!again_) toast('Son : connexion…');
   watchLink(sock, () => lostSound(sock));
-  if (!actx) try { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume().catch(() => {}); again = actx.createGain(); again.gain.value = sndVol; again.connect(actx.destination); }   // dans le geste de l'utilisateur, sans attendre
+  if (!actx) try { actx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); actx.resume().catch(() => {}); again = actx.createGain(); again.gain.value = sndVol; again.connect(actx.destination); }   // dans le geste de l'utilisateur, sans attendre
   catch (e) { toast('Son : audio du navigateur indisponible'); stopSound(); return; }
   let got = 0;
   sock.onmessage = e => {
-    if (typeof e.data === 'string') { const m = JSON.parse(e.data); if (m.type === 'pong') return; afmt = m; soundTries = 0; if (!again_) toast('Son du PC activé (le PC est en sourdine)'); return; }
+    if (typeof e.data === 'string') { const m = JSON.parse(e.data); if (m.type === 'pong') return; if (m.type === 'rtc') { const u = audp; if (u) u.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => lostSoundUdp(u, sock, 'réponse illisible')); return; } afmt = m; soundTries = 0; if (m.codec === 'opus') { openOpus(sock); if (m.udp && udpOn && window.RTCPeerConnection) startSoundUdp(sock); } if (!again_) toast('Son du PC activé (le PC est en sourdine)'); return; }
     if (!afmt || !actx) return;
     if (actx.state !== 'running') actx.resume().catch(() => {});
-    const i16 = new Int16Array(e.data), ch = afmt.channels, n = Math.floor(i16.length / ch), t = actx.currentTime;
     if (!got++) $('fab').classList.add('snd');
-    if (anext - t > 0.28) return;                 // trop de retard accumulé : on jette ce morceau pour rester calé sur l'image (le son ne doit pas traîner derrière)
-    if (anext < t + 0.02) anext = t + 0.09;       // (re)démarrage : petite réserve contre les saccades (un morceau fait 46 ms)
-    const buf = actx.createBuffer(ch, n, afmt.rate);
-    for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = i16[i * ch + c] / 32768; }
-    const src = actx.createBufferSource(); src.buffer = buf; src.connect(again); src.start(anext); anext += buf.duration;
+    if (afmt.codec === 'opus') { if (!audpAt || performance.now() - audpAt > 1000) decodeOpus(e.data); return; }   // le son arrive par l'UDP : ce qui traîne encore ici est périmé
+    const i16 = new Int16Array(e.data), ch = afmt.channels;
+    playPcm(ch, Math.floor(i16.length / ch), afmt.rate, (d, c) => { for (let i = 0; i < d.length; i++) d[i] = i16[i * ch + c] / 32768; });
   };
   sock.onclose = ev => { if (aws === sock && ev.code !== 4500 && ev.code !== 4401) lostSound(sock); else if (aws === sock) { stopSound(); toast(ev.code === 4500 ? 'Son : aucune carte son capturable sur le PC' : ev.code === 4401 ? 'Son : session expirée, reconnecte-toi' : 'Son coupé'); } };
 }
@@ -1517,7 +1604,7 @@ function lostSound(sock) {
   setTimeout(() => { if (aws === sock) startSound(true); }, Math.min(2000, 250 * soundTries));
 }
 function stopSound() {
-  const sock = aws; aws = null;
+  const sock = aws; aws = null; closeOpus();
   if (sock) { sock.onclose = null; try { sock.close(); } catch (e) {} }
   if (actx) { try { actx.close(); } catch (e) {} actx = null; again = null; }
   $('fab').classList.remove('snd'); syncMenu();
@@ -1561,7 +1648,7 @@ function closeView() {
   stopSound();   // le PC retrouve son son
   kbManual = false; kbCap.blur();
   $('view').classList.remove('menu', 'keysOn'); $('fab').classList.remove('open');
-  const left = current; current = null; closeStream();
+  const left = current; current = null; closeStream(); Nat.leave();
   if (left && left.kind !== 'browser' && (left.fitted || left.rotated)) api(`/api/windows/${left.hwnd}/restore`, { method: 'POST' }).catch(() => {}); closeSize();   // l'écran et la fenêtre retrouvent leur état d'origine
   if (dragging) toggleDrag();
   startHome();
@@ -1585,7 +1672,8 @@ let hqScale = 1, sharpCost = 0, lastHq = 0;   // l'affinage coûte du temps sur 
 function hqDraw(img) {
   const dpr = window.devicePixelRatio || 1, r = $('wrap').getBoundingClientRect(), tw = Math.round(r.width * dpr), th = Math.round(r.height * dpr);
   hqScale = tw / img.width;
-  if (!hqOn || hqScale < 1.25 || tw * th > 7.5e6 || tw < 50) { hqHide(); return; }
+  if (!hqOn || hqScale < 1.25 || img.width < canvas.width * 0.9 ||   // version légère : inutile de l'affiner, la nette arrive
+      tw * th > 7.5e6 || tw < 50) { hqHide(); return; }
   if (hq.width !== tw || hq.height !== th) { hq.width = tw; hq.height = th; }
   hctx.imageSmoothingEnabled = true; hctx.imageSmoothingQuality = 'high';
   const t0 = performance.now(); hctx.drawImage(img, 0, 0, tw, th);
@@ -1593,6 +1681,69 @@ function hqDraw(img) {
   lastHq = t0;
   hq.style.display = 'block';
 }
+// ---- Lecteur natif (application Android version 7) : la puce décode et affiche sous la page. La page garde le réseau, l'ordre, les accusés et les images fixes,
+// dessinées dans le canvas par-dessus la vidéo ; le canvas est vidé dès que la vidéo repasse devant. ----
+const Nat = (() => {
+  const A = window.HoverApp, can = !!(A && A.videoOpen);
+  let off = false, cur = null, on = false, covering = false, watching = false, stillN = 0, box = '', name = '';
+  const b64 = u => { if (u.toBase64) return u.toBase64(); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+  function clock() {   // écart entre l'horloge de la page et celle du lecteur, pris sur l'échange le plus rapide
+    let best = 1e9, d = 0;
+    for (let i = 0; i < 30; i++) { const a = performance.now(), n = A.videoNow(), b = performance.now(); if (b - a < best) { best = b - a; d = n - (a + b) / 2; } }
+    return d;
+  }
+  function place() {
+    if (!on) return;
+    const r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1, v = [r.left * k, r.top * k, r.width * k, r.height * k], key = v.map(x => x.toFixed(1)).join();
+    if (key !== box && r.width > 1 && r.height > 1) { box = key; A.videoPlace(...v); }
+  }
+  function enter() {
+    if (on) return;
+    on = covering = true; box = ''; stillN = 0;
+    document.documentElement.style.setProperty('--pageBg', getComputedStyle(document.body).background);
+    document.documentElement.classList.add('nat'); place();
+  }
+  function leave() { if (!on) return; on = covering = false; document.documentElement.classList.remove('nat'); A.videoHide(); }
+  function uncover(n) { if (covering && n > stillN) { covering = false; ctx.clearRect(0, 0, canvas.width, canvas.height); hqHide(); } }
+  if (can) {
+    const ro = new ResizeObserver(place); ro.observe($('stage')); ro.observe($('wrap'));
+    $('stage').addEventListener('scroll', place); window.addEventListener('resize', place); setInterval(place, 500);
+  }
+  return {
+    place, leave, get on() { return on; },
+    label: () => cur ? 'natif' + (name ? ' ' + name : '') : 'web' + (off ? ' (natif en échec)' : ''),
+    open(codec, w, h) {   // renvoie un décodeur, ou null : la page prend le sien
+      const mime = /^avc1/.test(codec) ? 'video/avc' : /^h(ev|vc)1/.test(codec) ? 'video/hevc' : '';
+      if (!can || !natOn || off || !mime) { leave(); return null; }
+      let id = 0; try { id = A.videoOpen(mime, w, h); } catch (e) { console.warn('lecteur natif', e); }
+      if (!id) { off = true; leave(); return null; }
+      const shift = clock(); enter(); watching = false;
+      return cur = {
+        native: true, id, codec, w, h, state: 'configured', at: performance.now(), fed: 0, seen: 0,
+        push(n, data, due) {
+          if (covering && !watching) { watching = true; A.videoWatch(id); }
+          this.fed++; return A.videoFeed(id, n, b64(data), due ? due + shift : 0);
+        },
+        pending: () => A.videoPending(id),
+        rows() {   // images affichées depuis la dernière fois : [numéro, décodée, affichée] à l'heure de la page
+          const r = JSON.parse(A.videoShown(id)).map(x => [x[0], x[1] - shift, x[2] - shift]); this.seen += r.length;
+          if (r.length) { uncover(r[r.length - 1][0]); name = A.videoName(id); }
+          return r;
+        },
+        close() { this.state = 'closed'; if (cur === this) cur = null; A.videoClose(id); },
+      };
+    },
+    restart() { stillN = 0; watching = false; },   // nouvelle liaison : les numéros repartent de 1
+    still(n) { stillN = n; if (on) covering = true; },   // une image fixe vient d'être dessinée par-dessus la vidéo
+    cover() { if (on) { covering = true; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height); } },   // autre fenêtre : on ne montre pas la fin de la précédente
+    resized() { if (on && covering) this.cover(); place(); },   // changer la taille du canvas l'efface
+    // Appelés par l'application
+    shown(id, n) { if (!cur || cur.id !== id) return; watching = false; if (n > stillN) requestAnimationFrame(() => uncover(n)); else if (covering) { watching = true; A.videoWatch(id); } },
+    fail(id, why) { if (!cur || cur.id !== id) return; console.warn('lecteur natif', why); off = true; Video.nativeGone('Lecteur natif arrêté (' + why + ') : retour au lecteur web'); },
+    lost(id) { if (cur && cur.id === id) Video.nativeGone(''); },   // surface disparue (application cachée) : on rouvre au retour
+    giveUp() { off = true; },
+  };
+})();
 const Video = (() => {
   let dec = null, fed = 0, shown = 0, next = null, raf = 0, needKey = true, ok = false, fails = 0;
   // Décodeur disponible seulement sur une adresse sûre (HTTPS, ou adresse locale de l'application Android)
@@ -1603,21 +1754,23 @@ const Video = (() => {
     try { hevcok = ok && (await VideoDecoder.isConfigSupported({ codec: 'hev1.1.6.L153.B0', optimizeForLatency: true })).supported; } catch (e) { hevcok = false; }
     $('av1Box').style.display = av1ok ? '' : 'none'; $('hevcBox').style.display = hevcok ? '' : 'none';
   })();
-  const ack = n => send({ t: 'ack', n });
+  const ack = n => sendFast({ t: 'ack', n });
   // Mesures : pour chaque image affichée, [numéro, réception, décodée, affichée] (heure du téléphone), envoyées par lots d'une seconde
   const rxAt = new Map(), tcAt = new Map(); let rows = [], flush = 0;
   const HEAD = 9;   // en-tête d'image : type (1) + numéro (4) + instant de capture sur l'horloge du PC, en ms (4)
+  function sendRows() { clearTimeout(flush); flush = 0; if (rows.length) send({ t: 'm', f: rows }); rows = []; }
   function note(row) {
     rows.push(row); if (rows.length > 300) rows.shift();
-    if (!flush) flush = setTimeout(() => { flush = 0; if (rows.length) send({ t: 'm', f: rows }); rows = []; }, 1000);
+    if (!flush && !(dec && dec.native)) flush = setTimeout(sendRows, 1000);
   }
   function paint() {
     raf = 0; if (!next) return;
-    const { n, img, rx, dec, hold, still } = next; next = null; shown = n;
+    if (next.n < shown) { next.img.close(); next = null; return; }   // la vidéo native est déjà plus loin
+    const { n, img, rx, dec, hold, still } = next; next = null; shown = n; Nat.still(n);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     if (still) hqDraw(img); else if (hq.style.display !== 'none') hqHide();
     img.close();
-    if (rx !== undefined) note([n, +rx.toFixed(1), +dec.toFixed(1), +(performance.now() - (hold || 0)).toFixed(1)]);   // le retard voulu (calage sur le son) n'est pas compté dans les mesures
+    if (rx !== undefined) { note([n, +rx.toFixed(1), +dec.toFixed(1), +(performance.now() - (hold || 0)).toFixed(1), ...(wasHidden ? [1] : [])]); wasHidden = false; }   // le retard voulu (calage sur le son) n'est pas compté dans les mesures
   }
   function show(n, img, rx, dec, hold, still) {   // une seule image par rafraîchissement : la plus récente
     if (n <= shown || (next && n < next.n)) { img.close(); return; }
@@ -1625,7 +1778,7 @@ const Video = (() => {
     next = { n, img, rx, dec, hold, still }; if (!raf) raf = requestAnimationFrame(paint);
   }
   // Calage sur le son : les images attendent `delayMs` avant d'être montrées (copiées en bitmap, pour ne pas bloquer le décodeur du téléphone)
-  let delayMs = 0, held = [], holdTimer = 0, missCnt = 0, topN = 0, lastKeyAsk = 0, expect = 0, gapAt = 0, lastNack = 0; const rbuf = new Map();
+  let delayMs = 0, held = [], holdTimer = 0, missCnt = 0, topN = 0, lastKeyAsk = 0, expect = 0, gapAt = 0, lastNack = 0, missedKey = 0, counted = 0; const rbuf = new Map(), asked = new Map();
   function drain() {
     const now = performance.now(); let last = null;
     while (held.length && (held[0].rel !== undefined ? held[0].rel : held[0].at + delayMs) <= now) { if (last) last.img.close(); last = held.shift(); }
@@ -1652,7 +1805,7 @@ const Video = (() => {
     const tr = rx - sm.t;      // trajet apparent à partir de l'instant régularisé
     sm.base = Math.min(tr, sm.base + 0.05);
     sm.jit = Math.max(tr - sm.base, sm.jit * 0.985);
-    const target = Math.min(120, Math.max(8, sm.jit + 5));
+    const target = dec && dec.native ? Math.min(120, Math.max(4, sm.jit + 3)) : Math.min(120, Math.max(8, sm.jit + 5));
     sm.D += Math.max(-0.3, Math.min(4, target - sm.D));
     return idle ? 0 : sm.t + sm.base + sm.D;   // après un silence (écran immobile) : tout de suite, c'est une action de l'utilisateur
   }
@@ -1671,29 +1824,61 @@ const Video = (() => {
   function drop() { if (dec) { const d = dec; dec = null; try { d.close(); } catch (e) {} } needKey = true; }
   function failed(e) {
     console.warn('vidéo', e); drop();
-    if (udpUp()) { if (++udpErr >= 4) stopUdp(true, 'Liaison UDP instable : retour à la liaison standard'); else send({ t: 'keyframe' }); return; }   // une perte UDP peut faire échouer un décodage : on repart d'une image complète
+    if (udpUp()) { if (++udpErr >= 4) lostUdp(udp, 'images illisibles'); else sendFast({ t: 'keyframe' }); return; }   // une perte UDP peut faire échouer un décodage : on repart d'une image complète
     if (curCodec.startsWith('hev')) { setHevc(false); toast('H.265 non pris en charge ici : retour à H.264', 3500); closeStream(); connect(); return; }
     if (curCodec.startsWith('av01')) { setAv1(false); toast('AV1 non pris en charge ici : retour à H.264', 3500); closeStream(); connect(); return; }   // l'AV1 est facultatif : on ne perd jamais la vidéo pour ça
     if (++fails >= 3) { ok = false; closeStream(); connect(); } else send({ t: 'keyframe' });   // décidément non : retour aux images
   }
+  function openDec() {   // décodeur natif si possible, sinon celui de la page
+    const codec = curCodec, nat = Nat.open(codec, canvas.width, canvas.height);
+    if (nat) { dec = nat; return; }
+    const d = dec = new VideoDecoder({ output: f => { if (d === dec) { fails = 0; const rx = rxAt.get(f.timestamp), tc = tcAt.get(f.timestamp); rxAt.delete(f.timestamp); tcAt.delete(f.timestamp); present(f.timestamp, f, rx, performance.now(), false, tc); } else f.close(); }, error: e => { if (d === dec) failed(e); } });
+    d.ondequeue = () => { if (d === dec) ack(fed - d.decodeQueueSize); };
+    try { d.configure({ codec, optimizeForLatency: true }); } catch (e) { failed(e); }
+  }
+  let ackTimer = 0, goneAt = [], natTick = 0;
+  function natAck(d, left) {   // accusé : l'image est décodée, ou presque (2 images d'avance au plus) ; sinon on revient voir
+    clearTimeout(ackTimer);
+    if (left < 0 || d !== dec) return;
+    ack(left <= 2 ? fed : fed - left);
+    if (left > 2) ackTimer = setTimeout(() => natAck(d, d === dec ? d.pending() : -1), 8);
+  }
+  setInterval(() => {   // relevé des images affichées par le lecteur natif
+    const d = dec; if (!d || !d.native) return;
+    for (const [n, dc, at] of d.rows()) {
+      const rx = rxAt.get(n); rxAt.delete(n); tcAt.delete(n); if (rx === undefined) continue;
+      note([n, +rx.toFixed(1), +Math.max(rx, dc).toFixed(1), +Math.max(rx, dc, at - delayMs).toFixed(1), ...(wasHidden ? [1] : [])]); wasHidden = false;
+    }
+    if (++natTick % 2 === 0) sendRows();   // un envoi par seconde, comme le lecteur web : le PC compte les images par paquets de cette durée
+    if (!d.seen && d.fed > 20 && performance.now() - d.at > 3000 && !document.hidden) Nat.fail(d.id, 'aucune image affichée');
+  }, 520);
+  let waiting = false;   // lecteur natif à rouvrir quand Hover reviendra à l'écran
+  function reopen() { waiting = false; if (dec || !curCodec || !ws) return; openDec(); needKey = true; sendFast({ t: 'keyframe' }); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && waiting) reopen(); });
   return {
+    nativeGone(why) {
+      const now = performance.now(); goneAt = goneAt.filter(t => now - t < 10000); goneAt.push(now); if (goneAt.length > 4) Nat.giveUp();
+      drop(); if (why) toast(why, 4000);
+      if (document.hidden && !why) waiting = true; else reopen();
+    },
     ready, get ok() { return ok; }, get av1() { return av1ok && av1On; }, get hevc() { return hevcok && hevcOn; },
     delay(ms) { delayMs = ms; },
     shiftBase(delta) { sm.base += delta; },
     lossProbe() { const r = { miss: missCnt, top: topN }; missCnt = 0; return r; },
-    reset() { drop(); fed = shown = 0; missCnt = topN = expect = gapAt = 0; rbuf.clear(); tcAt.clear(); sm.base = 1e9; sm.jit = 0; sm.D = 10; sm.last = 0; sm.t = undefined; smOff = null; smFine = false; rxAt.clear(); rows = []; if (next) { next.img.close(); next = null; } for (const h of held) h.img.close(); held = []; },
-    codec(codec) {
-      drop(); curCodec = codec;
-      const d = dec = new VideoDecoder({ output: f => { if (d === dec) { fails = 0; const rx = rxAt.get(f.timestamp), tc = tcAt.get(f.timestamp); rxAt.delete(f.timestamp); tcAt.delete(f.timestamp); present(f.timestamp, f, rx, performance.now(), false, tc); } else f.close(); }, error: e => { if (d === dec) failed(e); } });
-      d.ondequeue = () => { if (d === dec) ack(fed - d.decodeQueueSize); };
-      try { d.configure({ codec, optimizeForLatency: true }); } catch (e) { failed(e); }
+    reset() { drop(); fed = shown = missedKey = counted = 0; missCnt = topN = expect = gapAt = 0; rbuf.clear(); asked.clear(); tcAt.clear(); sm.base = 1e9; sm.jit = 0; sm.D = 10; sm.last = 0; sm.t = undefined; smOff = null; smFine = false; rxAt.clear(); rows = []; curCodec = ''; waiting = false; Nat.restart(); if (next) { next.img.close(); next = null; } for (const h of held) h.img.close(); held = []; },
+    codec(codec, fresh, n) {   // n : première image du nouvel encodeur ; elle a pu arriver avant ce message, qui voyage par l'autre liaison
+      if (dec && dec.state === 'configured' && codec === curCodec && (fresh === false || (n && fed >= n))) return;   // simple image complète, ou nouvel encodeur déjà lu sans encombre : le décodeur continue
+      if (dec && dec.native && codec === curCodec && dec.w === canvas.width && dec.h === canvas.height) return;   // même format : la puce enchaîne sur la nouvelle image complète, sans être rouverte
+      if (n && Math.max(fed, missedKey) >= n) sendFast({ t: 'keyframe' });   // l'image complète est passée avant que le décodeur soit prêt : il en faut une autre
+      drop(); curCodec = codec; openDec();
     },
     // Entrée des images. Hors UDP elles arrivent dans l'ordre : directement au décodeur. En UDP une image peut manquer ou arriver en désordre :
     // on garde les suivantes de côté, on redemande la manquante par la liaison fiable (elle revient en un aller-retour) et on décode dans l'ordre.
     frame(buf, viaUdp) {
       const rx = performance.now(), n = new DataView(buf).getUint32(1);
       if (n > topN) topN = n;
-      if (!viaUdp && !rbuf.size && !udpUp()) { expect = n + 1; return feed(buf, rx); }
+      if (!viaUdp && !rbuf.size && !udpUp() && (!expect || n <= expect)) {   // n > expect : images parties par l'UDP qui vient de se fermer, à redemander
+        expect = n + 1; return feed(buf, rx); }
       if (!expect) expect = n;
       if (n < expect || rbuf.has(n)) return;
       rbuf.set(n, [buf, rx]); reorder();
@@ -1704,72 +1889,184 @@ const Video = (() => {
   async function feed(buf, rx) {
     const h = new DataView(buf), kind = h.getUint8(0), n = h.getUint32(1), tc = h.getUint32(5), sock = ws;
     if (kind === 0) {
+      if (n < shown) { ack(n); return; }   // la vidéo native est déjà plus loin
       const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, HEAD)], { type: 'image/jpeg' }));
       if (sock !== ws) { bmp.close(); return; }
       ack(n); present(n, bmp, rx, performance.now(), true, tc); return;
     }
-    if (!dec || (needKey && kind !== 2)) { ack(n); return; }
+    if (!dec || (needKey && kind !== 2)) { if (kind === 2) missedKey = n; ack(n); return; }
     if (n <= fed) return;
     needKey = false; fed = n; rxAt.set(n, rx); tcAt.set(n, tc); if (tcAt.size > 400) tcAt.delete(tcAt.keys().next().value); if (rxAt.size > 400) rxAt.delete(rxAt.keys().next().value);
+    if (dec.native) {
+      shown = n; const due = delayMs ? rx + delayMs : releaseAt(tc, rx, false), d = dec;
+      let left = -1; try { left = d.push(n, new Uint8Array(buf, HEAD), due); } catch (e) { console.warn('lecteur natif', e); }
+      if (left < 0) { ack(n); if (!d.dead) { d.dead = true; setTimeout(() => Nat.lost(d.id), 400); } } else natAck(d, left);   // arrêté : l'application dit pourquoi (panne ou surface perdue) ; sans nouvelle, on rouvre
+      return;
+    }
     try { dec.decode(new EncodedVideoChunk({ type: kind === 2 ? 'key' : 'delta', timestamp: n, data: new Uint8Array(buf, HEAD) })); } catch (e) { failed(e); }
   }
 
-  // Remet les images en ordre ; une image manquante est redemandée (« nack ») ; au bout de 250 ms on repart d'une image complète.
+  // Patience avant de réclamer une image complète : le temps d'un renvoi (un aller-retour et demi) avec une marge, sans dépasser 250 ms
+  function gapLimit() { return clockSamples.length ? Math.min(250, Math.max(90, 60 + 2.5 * Math.min(...clockSamples.map(c => c.rtt)))) : 250; }
+
+  // Remet les images en ordre ; une image manquante est redemandée (« nack ») ; au bout de 90 à 250 ms (selon le réseau) on repart d'une image complète.
   function reorder() {
     while (rbuf.has(expect)) { const [b, t] = rbuf.get(expect); rbuf.delete(expect); expect++; gapAt = 0; feed(b, t); }
     if (!rbuf.size) return;
     const now = performance.now(); if (!gapAt) gapAt = now;
-    if (now - gapAt > 250) {
+    if (now - gapAt > gapLimit()) {
+      ack(Math.max(...rbuf.keys()));   // images abandonnées : le PC ne doit pas attendre leur accusé pour continuer
       rbuf.clear(); expect = 0; gapAt = 0; needKey = true;
-      if (now - lastKeyAsk > 300) { lastKeyAsk = now; send({ t: 'keyframe' }); }
+      if (now - lastKeyAsk > 300) { lastKeyAsk = now; sendFast({ t: 'keyframe' }); }
       return;
     }
-    if (now - lastNack > 30) {
+    const again = clockSamples.length ? Math.max(60, 40 + 1.5 * Math.min(...clockSamples.map(c => c.rtt))) : 100;   // le temps qu'une image redemandée revienne : inutile de la réclamer deux fois
+    if (now - lastNack > 10) {
       lastNack = now; const top = Math.min(...rbuf.keys()), miss = [];
-      for (let k = expect; k < top && miss.length < 24; k++) miss.push(k);
-      if (miss.length) { missCnt += miss.length; send({ t: 'nack', n: miss }); }
+      for (let k = expect; k < top && miss.length < 24; k++) if (now - (asked.get(k) || -1e9) > again) { miss.push(k); asked.set(k, now); }
+      if (asked.size > 300) for (const k of asked.keys()) { if (k < expect) asked.delete(k); }
+      if (miss.length) { missCnt += miss.filter(k => k > counted).length; counted = Math.max(counted, ...miss); sendFast({ t: 'nack', n: miss }); }   // chaque image manquante compte une fois, même redemandée
     }
   }
   setInterval(() => { if (rbuf.size) reorder(); }, 15);
 })();
 
+// ---- Images en morceaux avec données de secours (voir app/fec.py) : reconstruites ici dès que k morceaux sont là, sans rien redemander au PC ----
+const Fec = (() => {
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256), HEAD = 14, SIZE = 1150;
+  for (let i = 0, x = 1; i < 255; i++) { EXP[i] = EXP[i + 255] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11D; }
+  const inv = v => EXP[255 - LOG[v]], mul = (a, b) => a && b ? EXP[LOG[a] + LOG[b]] : 0;
+  const addMul = (dst, src, c) => { if (!c) return; const l = LOG[c]; for (let i = 0; i < src.length; i++) if (src[i]) dst[i] ^= EXP[LOG[src[i]] + l]; };
+  let wait = new Map(), done = new Set(), got = 0, hi = null, from = null, fixed = 0, pauses = [], lastRx = 0, lastTc = 0, gone = 0;
+  function rebuild(e) {
+    const { k, len, parts } = e, size = k > 1 ? SIZE : len, out = new Uint8Array(k * size), miss = [];
+    for (let j = 0; j < k; j++) if (parts.has(j)) out.set(parts.get(j), j * size); else miss.push(j);
+    if (miss.length) {
+      fixed++;
+      const spare = [...parts.keys()].filter(i => i >= k).slice(0, miss.length), coef = (i, j) => inv((128 + i - k) ^ j);
+      const M = spare.map(i => miss.map(j => coef(i, j)));
+      const V = spare.map(i => { const v = parts.get(i).slice(); for (let j = 0; j < k; j++) if (parts.has(j)) addMul(v, out.subarray(j * size, (j + 1) * size), coef(i, j)); return v; });
+      for (let c = 0; c < miss.length; c++) {
+        const p = M.findIndex((r, i) => i >= c && r[c]); [M[c], M[p]] = [M[p], M[c]]; [V[c], V[p]] = [V[p], V[c]];
+        const f = inv(M[c][c]); M[c] = M[c].map(v => mul(v, f)); const nv = new Uint8Array(size); addMul(nv, V[c], f); V[c] = nv;
+        for (let r = 0; r < miss.length; r++) if (r !== c && M[r][c]) { const g = M[r][c]; M[r] = M[r].map((v, i) => v ^ mul(M[c][i], g)); addMul(V[r], V[c], g); }
+      }
+      miss.forEach((j, i) => out.set(V[i], j * size));
+    }
+    return out.buffer.slice(0, len);
+  }
+  return {
+    is(buf) { return buf.byteLength > HEAD && new Uint8Array(buf, 0, 1)[0] === 9; },
+    reset() { wait.clear(); done.clear(); got = fixed = lastRx = gone = 0; hi = from = null; pauses = []; },
+    push(buf) {   // renvoie l'image entière quand elle est complète, sinon null
+      const h = new DataView(buf), n = h.getUint32(1), sn = h.getUint32(5), i = h.getUint8(9), k = h.getUint8(10), len = h.getUint16(12);
+      got++; if (hi === null) from = sn - 1;
+      if (hi !== null && sn > hi + 1) gone += sn - hi - 1; else if (hi !== null && sn < hi) gone = Math.max(0, gone - 1);   // arrivé en désordre : pas perdu
+      if (hi === null || sn > hi) hi = sn;
+      if (done.has(n)) return null;
+      let e = wait.get(n); if (!e) { e = { k, len, parts: new Map() }; wait.set(n, e); if (wait.size > 40) wait.delete(wait.keys().next().value); }
+      e.parts.set(i, new Uint8Array(buf, HEAD));
+      if (e.parts.size < k) return null;
+      wait.delete(n); done.add(n); if (done.size > 400) done.delete(done.values().next().value);
+      const img = rebuild(e), rx = performance.now(), tc = new DataView(img).getUint32(5);
+      // Silence du réseau : rien n'arrive alors que le PC envoyait. Des morceaux manquent : coupure. Aucun ne manque : ils étaient seulement en retard.
+      if (lastRx && rx - lastRx > 150 && (gone || rx - lastRx - ((tc - lastTc) >>> 0) > 100) && pauses.length < 20) pauses.push([Math.round(rx - lastRx), gone]);
+      lastRx = rx; lastTc = tc; gone = 0;
+      return img;
+    },
+    report() {
+      if (!got) return null;
+      const r = { t: 'pertes', recus: got, perdus: Math.max(0, hi - from - got), repares: fixed, pauses }; from = hi; got = fixed = 0; pauses = []; return r;
+    },
+  };
+})();
+
 // ---- Liaison UDP (canal de données WebRTC) : la vidéo légère y passe sans attendre les paquets perdus ----
 let udp = null, udpErr = 0;
+// Battements dans les deux sens, 10 par seconde : ils disent lequel se bloque pendant un gel. Un silence dû au téléphone lui-même (veille, page occupée) est ignoré.
+const Beat = (() => {
+  let n = 0, tick = 0, busy = 0, got = 0, at = 0, s = 0, gaps = [], last = { end: -1e9, ms: 0 };
+  return {
+    reset() { n = got = at = tick = 0; busy = performance.now(); },
+    send(ch) {
+      if (document.hidden) { tick = at = 0; return; }
+      const now = performance.now(), late = !tick || now - tick > 250; tick = now; if (late) busy = now;
+      try { ch.send(JSON.stringify(late ? { t: 'beat', n: ++n, z: 1 } : { t: 'beat', n: ++n })); } catch (e) {}
+    },
+    on(raw) {
+      const m = JSON.parse(raw), now = performance.now(); if (!m.b || m.b <= got) return;
+      if (at && now - at > 300 && now - tick < 250 && busy < at) { last = { end: now, ms: now - at }; if (gaps.length < 50) gaps.push([s, Math.round(now - at), m.b - got - 1]); }
+      got = m.b; at = now; s = m.s;
+    },
+    recent: ms => performance.now() - last.end < 1500 && last.ms > ms * 0.5,
+    take() { const g = gaps; gaps = []; return g; },
+  };
+})();
 const udpUp = () => !!(udp && udp.ch && udp.ch.readyState === 'open');
+// La liaison perdue est rouverte toute seule, sans interrompre l'image (le WebSocket prend le relais) ; les essais s'espacent si le réseau reste mauvais.
+const RETRY = [2, 5, 10, 20, 40, 60], retryIn = k => 1000 * RETRY[Math.min(k, RETRY.length - 1)];
+let udpTry = 0, udpTimer = 0;
+function lostUdp(u, why) {
+  if (udp !== u) return;
+  const sock = u.sock, first = !udpTry, pc = u.pc, state = pc.connectionState + '/' + pc.iceConnectionState;
+  stopUdp(false, first ? 'Liaison rapide perdue : Hover la rouvre dès que possible' : '');
+  if (ws !== sock || sock.readyState !== 1) return;
+  send({ t: 'rtc', stop: true, why: why + ' (' + state + ')' });
+  const again = () => { if (ws !== sock || udp || !udpOn) return; if (document.hidden) udpTimer = setTimeout(again, 3000); else startUdp(sock); };
+  udpTimer = setTimeout(again, retryIn(udpTry++));
+}
 function stopUdp(tell, msg) {
+  clearTimeout(udpTimer);
   const u = udp; udp = null; udpErr = 0; if (!u) return;
-  clearTimeout(u.timer); clearInterval(u.loss); try { u.ch && u.ch.close(); u.pc.close(); } catch (e) {}
+  clearTimeout(u.good);
+  clearTimeout(u.timer); clearInterval(u.loss); clearInterval(u.beat); try { u.ch && u.ch.close(); u.pc.close(); } catch (e) {}
   if (tell && ws && ws.readyState === 1) send({ t: 'rtc', stop: true });
   if (msg) toast(msg, 3500);
+}
+async function iceDone(pc) {   // adresses du téléphone trouvées (1,5 s au plus)
+  if (pc.iceGatheringState !== 'complete') await new Promise(res => { const t = setTimeout(res, 1500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }; });
 }
 async function startUdp(sock) {
   stopUdp(false);
   const pc = new RTCPeerConnection({ iceServers: [] }), u = udp = { pc, ch: null, sock, timer: 0 };
-  const ch = u.ch = pc.createDataChannel('v', { ordered: true, maxRetransmits: 0 }); ch.binaryType = 'arraybuffer';
-  ch.onmessage = e => { if (ws === sock && udp === u) Promise.resolve(Video.frame(e.data, true)).catch(err => console.warn('image UDP', err)); };
-  // Trop d'images perdues en route (plus de 12 % deux fois de suite) : l'image serait abîmée trop souvent, on revient à la liaison standard
+  const ch = u.ch = pc.createDataChannel('v', { ordered: false, maxRetransmits: 0 }); ch.binaryType = 'arraybuffer';
+  const big = pc.createDataChannel('b', { ordered: true }); big.binaryType = 'arraybuffer';   // grosses images : fiable, mais sans les longs blocages du WebSocket
+  Fec.reset(); Beat.reset();
+  big.onmessage = ch.onmessage = e => { if (ws === sock && udp === u) { sock.lastRx = u.rx = performance.now(); if (typeof e.data === 'string') { Beat.on(e.data); return; } const img = Fec.is(e.data) ? Fec.push(e.data) : e.data; if (img) Promise.resolve(Video.frame(img, true)).catch(err => console.warn('image UDP', err)); } };
+  // Trop d'images perdues en route (plus de la moitié deux fois de suite) : l'image serait abîmée trop souvent, on revient à la liaison standard
   let prev = null, bad = 0;
   ch.onopen = () => {
-    clearTimeout(u.timer); if (udp !== u) return; toast('Liaison UDP active', 1500); Video.lossProbe();
+    clearTimeout(u.timer); if (udp !== u) return; if (!udpTry) toast('Liaison UDP active', 1500); Video.lossProbe();
+    u.good = setTimeout(() => { udpTry = 0; }, 30000); u.rx = u.tick = performance.now();
+    u.beat = setInterval(() => {
+      if (udp !== u) return;
+      Beat.send(ch);
+      // Le PC envoie un battement 10 fois par seconde : plus rien par ici pendant 3 s alors que le WebSocket répond encore, la liaison est morte même si le canal se dit ouvert
+      const now = performance.now(); if (document.hidden || now - u.tick > 1000) u.rx = now;   // téléphone en veille ou occupé : le silence ne vient pas du réseau
+      u.tick = now;
+      if (now - u.rx > 3000 && sock.lastRx > u.rx + 1500 && now - sock.lastRx < 1500 && serverFeatures.includes('beat')) lostUdp(u, 'silence de 3 s');
+    }, 100);
     u.loss = setInterval(() => {
+      const r = Fec.report(); if (r && ws === sock) send(r);
       const p = Video.lossProbe(); if (prev === null) { prev = p.top; return; }
       const span = p.top - prev; prev = p.top; if (span < 20) return;
-      bad = p.miss / span > 0.12 ? bad + 1 : 0;   // images à redemander : plus de 12 % deux fois de suite = liaison trop mauvaise pour l'UDP
-      if (bad >= 2) stopUdp(true, 'Réseau trop instable pour l\'UDP : retour à la liaison standard');
+      bad = p.miss / span > 0.5 ? bad + 1 : 0;   // images à redemander : plus de la moitié deux fois de suite = l'UDP ne passe pas (en dessous, il reste meilleur que la liaison standard, qui se bloque à chaque perte)
+      if (bad >= 2) lostUdp(u, 'trop de pertes, ' + p.miss + ' images redemandées sur ' + span);
     }, 2000);
   };
-  ch.onclose = () => { if (udp === u && ws === sock) stopUdp(false, 'Liaison UDP coupée : retour à la liaison standard'); };
-  u.timer = setTimeout(() => { if (udp === u && !udpUp()) stopUdp(true, "La liaison UDP n'a pas pu s'ouvrir : liaison standard"); }, 6000);
+  ch.onclose = () => lostUdp(u, 'canal fermé');
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') lostUdp(u, 'liaison en échec'); };
+  u.timer = setTimeout(() => { if (udp === u && !udpUp()) lostUdp(u, 'pas ouverte en 6 s'); }, 6000);
   try {
     await pc.setLocalDescription(await pc.createOffer());
-    if (pc.iceGatheringState !== 'complete') await new Promise(res => { const t = setTimeout(res, 1500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }; });
+    await iceDone(pc);
     if (udp === u && ws === sock) send({ t: 'rtc', sdp: pc.localDescription.sdp });
-  } catch (e) { stopUdp(true); }
+  } catch (e) { lostUdp(u, 'offre impossible'); }
 }
 async function udpAnswer(sock, m) {
   const u = udp; if (!u || u.sock !== sock) return;
-  if (m.error || !m.sdp) { stopUdp(false, 'Liaison UDP refusée par le PC : liaison standard'); return; }
-  try { await u.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch (e) { stopUdp(true); }
+  if (m.error || !m.sdp) { lostUdp(u, 'refusée par le PC'); return; }
+  try { await u.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch (e) { lostUdp(u, 'réponse illisible'); }
 }
 
 async function connect() {
@@ -1778,17 +2075,18 @@ async function connect() {
   closeStream(tries >= 2); if (tries >= 2) banner('reconnecting');   // la coupure dure : on dit pourquoi l'image ne bouge plus
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const numbered = current.kind !== 'browser', path = current.kind === 'browser' ? `/ws/browser/${current.id}` : `/ws/${current.hwnd}`;
-  ws = new WebSocket(`${proto}://${location.host}${path}?token=${encodeURIComponent(TOKEN)}&session=${encodeURIComponent(SESSION)}&quality=${imgQuality === 'fluide' ? 70 : 88}&max_width=${imgQuality === 'fluide' ? 1280 : 2000}${numbered ? '&v=2&ts=1&h264=' + Video.ok + '&regul=' + regul + (Video.hevc ? '&hevc=1' : '') + (Video.av1 ? '&av1=1' : '') : ''}`);
+  ws = new WebSocket(`${proto}://${location.host}${path}?token=${encodeURIComponent(TOKEN)}&session=${encodeURIComponent(SESSION)}&quality=${imgQuality === 'fluide' ? 70 : 88}&max_width=${imgQuality === 'fluide' ? 1280 : 2000}${numbered && lostAt ? '&lost=' + Math.round(performance.now() - lostAt) : ''}${numbered ? '&v=2&ts=1&h264=' + Video.ok + '&regul=' + regul + (Video.hevc ? '&hevc=1' : '') + (Video.av1 ? '&av1=1' : '') : ''}`);
   ws.binaryType = numbered ? 'arraybuffer' : 'blob';
   const sock = ws;
-  ws.onopen = () => { banner(null); if (numbered) { send({ t: 'hello', protocol: 3, features: ['stats', 'cursor_shape', 'win_size', 'state'] }); } if (numbered) for (const d of [0, 150, 500]) setTimeout(() => { if (ws === sock) ping(sock); }, d); $('status').textContent = '●'; if (tries >= 2) toast('Reconnecté', 1200); setTimeout(() => { if (ws === sock) tries = 0; }, 3000); syncViewport(); };
+  ws.onopen = () => { banner(null); if (numbered) { send({ t: 'hello', protocol: 3, features: ['stats', 'cursor_shape', 'win_size', 'state', 'fec', 'beat'] }); } if (numbered) for (const d of [0, 150, 500]) setTimeout(() => { if (ws === sock) ping(sock); }, d); $('status').textContent = '●'; if (tries >= 2) toast('Reconnecté', 1200); setTimeout(() => { if (ws === sock) tries = 0; }, 3000); syncViewport(); };
   if (numbered) watchLink(sock, () => lostLink(sock));
   ws.onmessage = async ev => {
+    sock.lastRx = performance.now(); lostAt = 0;
     if (typeof ev.data === 'string') {
       const m = JSON.parse(ev.data);
-      if (m.type === 'geometry') { hqHide(); canvas.width = m.width; canvas.height = m.height; zoom = 1; layoutStage(); }
+      if (m.type === 'geometry') { hqHide(); canvas.width = m.width; canvas.height = m.height; zoom = 1; layoutStage(); Nat.resized(); }
       if (m.type === 'closed') { $('status').textContent = 'fermé'; if (current && current.kind === 'browser') closeView(); }
-      if (m.type === 'codec') Video.codec(m.codec);
+      if (m.type === 'codec') Video.codec(m.codec, m.fresh, m.n);
       if (m.type === 'input') remoteInput(m.on);
       if (m.type === 'info') { $('title').textContent = m.title; if (document.activeElement !== $('url')) $('url').value = m.url; }
       if (m.type === 'cursor') serverCursor(m);
@@ -1813,8 +2111,13 @@ async function connect() {
   };
 }
 // Liaison perdue : la dernière image reste affichée, et on réessaie tout de suite, puis de moins en moins souvent
+let lostAt = 0, wasHidden = false;   // depuis quand l'image ne vient plus ; Hover a été caché (écran éteint, autre application)
+document.addEventListener('visibilitychange', () => { wasHidden = true; if (document.hidden) lostAt = 0; });
+// État du téléphone pour le suivi affiché sur le PC : type de réseau et trous de son, rien d'autre
+setInterval(() => { if (current && current.kind !== 'browser' && !document.hidden) send({ t: 'phone', net: (navigator.connection && navigator.connection.type) || '', trous: snd.holes, muet: snd.mute, lect: Nat.label(), bas: Beat.take() }); }, 2000);
 function lostLink(sock) {
   if (ws !== sock || !current) return;
+  if (!lostAt && !document.hidden) lostAt = sock.lastRx || performance.now();
   closeStream(tries >= 1); $('status').textContent = '○ reconnexion…'; tries++; if (tries >= 2) banner('reconnecting');
   if (tries >= 2) { toast('Reconnexion au PC…', 5000); api('/api/status').catch(() => {}); }   // accès expiré : l'écran de déverrouillage s'ouvre
   retry = setTimeout(() => verifyThenConnect(sock), [50, 500, 1000, 2000][Math.min(tries - 1, 3)]);
@@ -1875,6 +2178,13 @@ function serverCursor(m) {   // position et forme réelles, envoyées par le PC
   lastCursor = m.x === null ? null : m; if (m.shape) curShape = m.shape;
   if (performance.now() - lastTouch > 250) localPos = null;   // le doigt est au repos : on s'aligne sur le PC
   drawCursor();
+}
+// Réponses urgentes (accusés, images à renvoyer) : par les deux liaisons. Après une coupure en 4G/5G, le WebSocket attend de plus en plus longtemps
+// avant de réessayer (jusqu'à doubler la durée du gel) ; l'UDP repart aussitôt. Le numéro évite que le PC traite deux fois la même demande.
+let fastN = 0;
+function sendFast(o) {
+  o.k = ++fastN; send(o);
+  if (udpUp() && udp.sock === ws && serverFeatures.includes('fast')) try { udp.ch.send(JSON.stringify(o)); } catch (e) {}
 }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function key(...keys) { send({ t: 'key', keys }); }
@@ -2000,7 +2310,7 @@ canvas.addEventListener('pointermove', e => {
     const st = $('stage'), p = pinchState();
     zoom = Math.min(4, Math.max(1, pinch.z * p.d / pinch.d)); layoutStage();
     const nw = $('wrap').getBoundingClientRect();   // le point d'image saisi au départ reste sous les doigts : zoom ET déplacement à deux doigts
-    st.scrollLeft += nw.left + pinch.fx * nw.width - p.cx; st.scrollTop += nw.top + pinch.fy * nw.height - p.cy;
+    st.scrollLeft += nw.left + pinch.fx * nw.width - p.cx; st.scrollTop += nw.top + pinch.fy * nw.height - p.cy; Nat.place();
     return;
   }
   if (!touch) return;
@@ -2035,16 +2345,37 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---- Mode Trackpad ----
 let mode = 'touch', dragging = false;
+function refitSoon() { setTimeout(() => { if (current && !current.desktop && current.kind !== 'browser' && (wantMode === 'fit' || wantMode === 'phone')) fitNow(); }, 250); }   // la zone d'affichage a changé de forme : la fenêtre du PC la suit
 function toggleMode() {
   mode = mode === 'touch' ? 'pad' : 'touch';
   $('view').classList.toggle('pad', mode === 'pad');
   $('modeBtn').classList.toggle('on', mode === 'pad');   // libellé fixe, surligné quand le Trackpad est actif
   $('fsPad').classList.toggle('on', mode === 'pad'); drawCursor(); layoutStage();
+  refitSoon();
   if (mode === 'touch' && dragging) toggleDrag();
+}
+// Poignée du pavé : glisser la règle à la hauteur voulue (mémorisée), la tirer tout en bas ou la toucher la replie
+{
+  const grip = $('padGrip'); let drag = null;
+  const maxH = () => Math.round(innerHeight * .75), minH = 110;
+  const setPadH = h => { $('view').style.setProperty('--padH', Math.round(Math.min(maxH(), Math.max(minH, h))) + 'px'); $('view').classList.add('padCustom'); };
+  const saved = parseInt(localStorage.getItem('rd_padh') || '0', 10); if (saved) setPadH(saved);
+  grip.addEventListener('pointerdown', e => { grip.setPointerCapture(e.pointerId); drag = { y: e.clientY, h: $('pad').getBoundingClientRect().height, moved: false }; });
+  grip.addEventListener('pointermove', e => {
+    if (!drag) return; const dy = e.clientY - drag.y;
+    if (Math.abs(dy) > 6) drag.moved = true;
+    if (drag.moved) { drag.want = drag.h - dy; setPadH(drag.want); }
+  });
+  const end = () => {
+    if (!drag) return; const d = drag; drag = null;
+    if (!d.moved || d.want < minH * .7) { toggleMode(); return; }   // toucher ou tirer tout en bas : on replie (la hauteur choisie est gardée pour la prochaine fois)
+    localStorage.setItem('rd_padh', Math.round($('pad').getBoundingClientRect().height)); layoutStage(); refitSoon();
+  };
+  grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', () => { drag = null; });
 }
 function toggleDrag() {
   dragging = !dragging;
-  send({ t: dragging ? 'cdown' : 'cup', button: 'left' });
+  padSend({ t: dragging ? 'cdown' : 'cup', button: 'left' });
   $('drag').classList.toggle('on', dragging);
 }
 
@@ -2061,7 +2392,18 @@ let g = null, pend = { dx: 0, dy: 0 }, raf = 0, lastTap = 0;
 let sens = Math.min(2.2, Math.max(.5, parseFloat(localStorage.getItem('rd_sens')) || 1));
 function setSens(v) { sens = v / 100; localStorage.setItem('rd_sens', sens); $('sens').value = v; $('sensVal').textContent = v + ' %'; }
 setSens(Math.round(sens * 100));
-function flushMove() { raf = 0; if (pend.dx || pend.dy) { send({ t: 'rmove', dx: pend.dx, dy: pend.dy }); pend = { dx: 0, dy: 0 }; } }
+// Chaque message du pavé porte le chemin total du doigt depuis la connexion (X, Y) et un numéro (k). Les déplacements partent par UDP quand il est là
+// (une perte se rattrape au message suivant) ; un sur six, et tous les clics, passent aussi par la liaison fiable.
+const path = { sock: null, k: 0, X: 0, Y: 0 };
+function padSend(o) {
+  if (!serverFeatures.includes('pad_udp') || (current && current.kind === 'browser')) { if (o.t === 'rmove') { o.dx = pend.dx; o.dy = pend.dy; } if (o.t !== 'rmove' || o.dx || o.dy) send(o); return; }
+  if (path.sock !== ws) Object.assign(path, { sock: ws, k: 0, X: 0, Y: 0 });
+  path.X += pend.dx; path.Y += pend.dy; pend = { dx: 0, dy: 0 };
+  const m = JSON.stringify({ ...o, k: ++path.k, X: +path.X.toFixed(2), Y: +path.Y.toFixed(2) });
+  if (o.t === 'rmove' && !o.sure && path.k % 6 && udpUp()) { try { udp.ch.send(m); return; } catch (e) {} }
+  if (ws && ws.readyState === 1) ws.send(m);
+}
+function flushMove() { raf = 0; if (pend.dx || pend.dy) { padSend({ t: 'rmove' }); pend = { dx: 0, dy: 0 }; } }
 // Gestes : glisser = déplacer · taper = clic · deux doigts = défiler · appui long puis lever = clic droit · appui long puis glisser = sélectionner
 // Le pavé « sent » le mouvement : un tic léger tous les quelques pixels (plus serré quand on appuie pour sélectionner)
 const TEXTURE = { free: 11, select: 8 };
@@ -2087,10 +2429,10 @@ padArea.addEventListener('pointermove', e => {
   if (fingers.size >= 2) {
     g.acc += dy / fingers.size / 24;
     const n = Math.trunc(g.acc);
-    if (n) { send({ t: 'cscroll', notches: n }); g.acc -= n; buzz('tick'); }
+    if (n) { padSend({ t: 'cscroll', notches: n }); g.acc -= n; buzz('tick'); }
   } else if (g.max === 1 && !g.done) {
-    if (g.armed && !g.held && g.armMoved > 6) { g.held = true; buzz('click'); send({ t: 'cdown', button: 'left' }); }   // appui long puis glisser : sélection
-    else if (g.again && !g.held && !dragging && g.moved > 6) { g.held = true; buzz('click'); send({ t: 'cdown', button: 'left' }); }
+    if (g.armed && !g.held && g.armMoved > 6) { g.held = true; buzz('click'); padSend({ t: 'cdown', button: 'left' }); }   // appui long puis glisser : sélection
+    else if (g.again && !g.held && !dragging && g.moved > 6) { g.held = true; buzz('click'); padSend({ t: 'cdown', button: 'left' }); }
     const gain = sens * (1 + Math.min(d / dt, 3));
     pend.dx += dx * gain; pend.dy += dy * gain; movePointer(dx * gain, dy * gain); grain(g, d);
     if (!raf) raf = requestAnimationFrame(flushMove);
@@ -2100,10 +2442,11 @@ function padEnd(e) {
   fingers.delete(e.pointerId);
   if (fingers.size === 0 && g) {
     clearTimeout(g.timer);
-    if (g.held) { if (raf) { cancelAnimationFrame(raf); flushMove(); } send({ t: 'cup', button: 'left' }); buzz('tick'); }
-    else if (g.armed && !g.done && g.armMoved <= 6 && g.max === 1) { buzz('heavy'); send({ t: 'cclick', button: 'right' }); }   // appui long sans glisser : clic droit
+    if (g.max === 1 && g.moved >= 1 && !g.held) { if (raf) cancelAnimationFrame(raf); raf = 0; padSend({ t: 'rmove', sure: 1 }); pend = { dx: 0, dy: 0 }; }   // doigt levé : position finale par la liaison fiable
+    if (g.held) { if (raf) { cancelAnimationFrame(raf); flushMove(); } padSend({ t: 'cup', button: 'left' }); buzz('tick'); }
+    else if (g.armed && !g.done && g.armMoved <= 6 && g.max === 1) { buzz('heavy'); padSend({ t: 'cclick', button: 'right' }); }   // appui long sans glisser : clic droit
     else if (!g.done && g.moved < 14 && Date.now() - g.t < 300) {
-      buzz(g.max >= 2 ? 'heavy' : 'click'); send({ t: 'cclick', button: g.max >= 2 ? 'right' : 'left' }); armKeyboard();
+      buzz(g.max >= 2 ? 'heavy' : 'click'); padSend({ t: 'cclick', button: g.max >= 2 ? 'right' : 'left' }); armKeyboard();
       lastTap = g.max >= 2 ? 0 : Date.now();
     }
     g = null;
@@ -2120,7 +2463,7 @@ strip.addEventListener('pointermove', e => {
   if (!sg) return;
   sg.acc += (e.clientY - sg.y) / 30; sg.y = e.clientY;
   const n = Math.trunc(sg.acc);
-  if (n) { send({ t: 'cscroll', notches: n }); sg.acc -= n; buzz('tick'); }
+  if (n) { padSend({ t: 'cscroll', notches: n }); sg.acc -= n; buzz('tick'); }
 });
 strip.addEventListener('pointerup', () => sg = null);
 strip.addEventListener('pointercancel', () => sg = null);

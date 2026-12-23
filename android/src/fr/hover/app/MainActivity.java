@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private static final int UNLOCK = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
     private FrameLayout root;
     private WebView web;
+    private NativeVideo video;             // vidéo affichée sous la page
     private LinearLayout setup, cards;
     private ScrollView picker;
     private TextView note;
@@ -84,7 +85,8 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.BLACK);
+        web.setBackgroundColor(Color.TRANSPARENT);   // la vidéo native est dessous ; le fond noir vient de « root »
+        video = new NativeVideo(this, web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -92,7 +94,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
-        s.setUserAgentString(s.getUserAgentString() + " HoverApp/6");
+        s.setUserAgentString(s.getUserAgentString() + " HoverApp/7");
         web.addJavascriptInterface(new Bridge(), "HoverApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -114,6 +116,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        root.addView(video.view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         buildPicker();
@@ -440,6 +443,7 @@ public class MainActivity extends Activity {
     private void leave() {
         prefs().edit().putInt(NOW, -1).commit();
         loadedOnce = false;
+        video.hide();
         web.loadUrl("about:blank");
     }
 
@@ -726,6 +730,12 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    @Override
+    protected void onDestroy() {
+        video.destroy();
+        super.onDestroy();
+    }
+
     /** Appelé par la page (Paramètres > Changer l'adresse du PC). */
     private class Bridge {
         @JavascriptInterface
@@ -778,7 +788,58 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "6";
+            return "7";
+        }
+
+        // Lecteur vidéo natif (voir NativeVideo)
+        @JavascriptInterface
+        public int videoOpen(String mime, int w, int h) {
+            return video.open(String.valueOf(mime), w, h);
+        }
+
+        @JavascriptInterface
+        public int videoFeed(int id, int n, String data, double due) {
+            return video.feed(id, n, data, due);
+        }
+
+        @JavascriptInterface
+        public int videoPending(int id) {
+            return video.pending(id);
+        }
+
+        @JavascriptInterface
+        public String videoShown(int id) {
+            return video.shown(id);
+        }
+
+        @JavascriptInterface
+        public void videoWatch(int id) {
+            video.watch(id);
+        }
+
+        @JavascriptInterface
+        public String videoName(int id) {
+            return video.name(id);
+        }
+
+        @JavascriptInterface
+        public void videoClose(int id) {
+            video.close(id);
+        }
+
+        @JavascriptInterface
+        public void videoPlace(double x, double y, double w, double h) {
+            video.place(x, y, w, h);
+        }
+
+        @JavascriptInterface
+        public void videoHide() {
+            video.hide();
+        }
+
+        @JavascriptInterface
+        public double videoNow() {
+            return System.nanoTime() / 1e6;
         }
     }
 }
