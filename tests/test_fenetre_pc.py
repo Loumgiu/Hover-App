@@ -41,3 +41,22 @@ def test_une_seule_fenetre(pc, monkeypatch):
 def test_le_raccourci_et_la_fenetre_ont_le_meme_nom_de_tache():
     assert (ROOT / "installer/hover.iss").read_text("utf-8").count('AppUserModelID: "Hover.PC"') == 2
     assert '"Hover.PC"' in (ROOT / "hover_pc.pyw").read_text("utf-8")
+
+
+def test_la_liste_du_telephone_montre_hover_et_non_python():
+    from app import catalog, winapi
+    forms = lambda: "WindowsForms10.Window.8.app.0.x"
+    assert winapi.is_hover_window("pythonw", "Hover", forms)
+    assert not winapi.is_hover_window("pythonw", "Mon script", forms) and not winapi.is_hover_window("explorer", "Hover", forms)
+    assert not winapi.is_hover_window("pythonw", "Hover", lambda: "TkTopLevel")
+    fenetre = {"process": "Hover", "title": "Hover", "aumid": "Hover.PC", "exe": winapi.HOVER_ICON}
+    raccourci = [{"name": "Hover", "raw_id": "Hover.PC", "store": False, "icon": "logo"}]
+    assert catalog.window_icon_key(fenetre, raccourci) == "logo" and catalog.window_icon_key(fenetre, [])   # sans raccourci : le fichier du logo
+    assert Path(winapi.HOVER_ICON).exists()
+
+
+def test_le_logo_de_hover_vient_de_son_fichier():
+    from app import catalog, icons
+    hover, autre = catalog.build_catalog([{"Name": "Hover", "AppID": "Hover.PC"}, {"Name": "Zed", "AppID": "zed"}])
+    assert hover["icon"] == icons.icon_key(catalog.HOVER_ICON) and catalog.icon_source(hover["icon"]) == catalog.HOVER_ICON
+    assert autre["icon"] != hover["icon"]

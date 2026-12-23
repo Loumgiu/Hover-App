@@ -91,20 +91,31 @@ def process_name(hwnd: int) -> str:
     return exe.rsplit(".", 1)[0][:40] or "programme"
 
 
+HOVER_ICON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "hover.ico")
+
+
+def is_hover_window(process: str, title: str, class_name) -> bool:
+    """La fenêtre Hover du PC (hover_pc.pyw) tourne dans Python : on la reconnaît à son titre et à son genre de fenêtre."""
+    return process.casefold() in ("pythonw", "python") and title == "Hover" and class_name().startswith("WindowsForms10.")
+
+
 def list_windows() -> list[dict]:
     result: list[dict] = []
 
     def cb(hwnd, _):
         if _is_app_window(hwnd):
             exe = _process_path(hwnd)
-            result.append({
+            w = {
                 "hwnd": hwnd,
                 "title": win32gui.GetWindowText(hwnd),
                 "process": os.path.splitext(os.path.basename(exe))[0],
                 "exe": exe,
                 "aumid": app_user_model_id(hwnd),
                 "minimized": bool(win32gui.IsIconic(hwnd)),
-            })
+            }
+            if is_hover_window(w["process"], w["title"], lambda: win32gui.GetClassName(hwnd)):
+                w.update(process="Hover", exe=HOVER_ICON, aumid="Hover.PC")   # la nôtre : son nom et son logo, pas ceux de Python
+            result.append(w)
         return True
 
     win32gui.EnumWindows(cb, None)

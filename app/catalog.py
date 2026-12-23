@@ -42,6 +42,9 @@ def _read_start_apps() -> list[dict]:
     return parse_start_apps(out)
 
 
+HOVER_ICON = str(Path(__file__).resolve().parent.parent / "static" / "hover.ico")
+
+
 def parse_start_apps(out: str) -> list[dict]:
     if not out.strip():
         return []
@@ -57,7 +60,8 @@ def build_catalog(raw: list[dict]) -> list[dict]:
         if not name or not raw_id or _NOISE.search(name) or name.lower() in seen:
             continue
         seen.add(name.lower())
-        source = "shell:AppsFolder\\" + raw_id
+        # pour Hover, le logo est lu dans notre fichier : Windows peut en montrer un autre, gardé en mémoire
+        source = HOVER_ICON if raw_id == "Hover.PC" else "shell:AppsFolder\\" + raw_id
         apps.append({"id": app_id(raw_id), "name": name, "raw_id": raw_id, "store": "!" in raw_id,
                      "icon": register_icon(source)})
     apps.sort(key=lambda a: a["name"].casefold())
