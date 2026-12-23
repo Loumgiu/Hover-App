@@ -139,6 +139,17 @@ def test_miniature():
         assert r.content[:2] == b"\xff\xd8"
 
 
+def test_grande_miniature(monkeypatch):
+    """La fenêtre mise en avant demande une image plus large, gardée à part de la petite."""
+    from app import thumbs
+    tailles = []
+    monkeypatch.setattr(thumbs, "_cache", {}); monkeypatch.setattr(winapi, "window_exists", lambda h: True)
+    monkeypatch.setattr(thumbs, "_snapshot", lambda h, w: tailles.append(w) or b"\xff\xd8%d" % w)
+    for q, w in (("", 560), ("?big=1", thumbs.WIDE), ("", 560), ("?big=1", thumbs.WIDE)):
+        assert client.get("/api/windows/5/thumb" + q, headers=H).content == b"\xff\xd8%d" % w
+    assert tailles == [560, thumbs.WIDE]
+
+
 def test_ordre_des_fenetres(monkeypatch):
     """De vraies petites fenêtres, empilées dans l'ordre demandé ; une « toujours visible » et une réduite ne bougent pas."""
     import win32con

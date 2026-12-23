@@ -7,7 +7,7 @@ import time
 
 import uvicorn
 
-from app import auth, logsafe, netopt, pin, tailnet
+from app import auth, logsafe, netopt, pin, secure, tailnet
 
 
 def ask_pin(gate: pin.PinGate) -> None:
@@ -104,4 +104,10 @@ if __name__ == "__main__":
     print(f"  Associer un téléphone (à ouvrir sur ce PC) :  http://127.0.0.1:{a.port}/pc")
     print()
     netopt.enable_nodelay()   # les petits messages partent tout de suite (voir app/netopt.py)
-    uvicorn.run("app.main:app", host=host, port=a.port, ws_ping_interval=10, ws_ping_timeout=10, **ssl)   # téléphone disparu : libéré en 20 s
+    from app.main import app
+    options = dict(host=host, port=a.port, ws_ping_interval=10, ws_ping_timeout=10)   # téléphone disparu : libéré en 20 s
+    if ssl:   # --https : certificat Tailscale, tout est déjà chiffré
+        uvicorn.run(secure.Guard(app), **options, **ssl)
+    else:
+        cert, app.state.tls = secure.load_cert()
+        secure.Server(uvicorn.Config(secure.Guard(app), **options), cert).run()

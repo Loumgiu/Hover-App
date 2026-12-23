@@ -3,6 +3,8 @@ __pycache__/
 .env
 *.pyc
 .token
+.tls.pem
+.tls.tmp
 .devices.json
 .devices.tmp
 hover.log

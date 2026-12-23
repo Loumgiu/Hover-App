@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 FILE = Path(__file__).resolve().parent.parent / ".devices.json"
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"   # sans I, L, O, U : rien à confondre en recopiant
+PAIR_TOTAL = 50   # essais, tous appareils confondus
 PAIR_SECONDS, PAIR_TRIES, NONCE_SECONDS, ACCESS_SECONDS, MAX_DEVICES = 600, 5, 60, 12 * 3600, 20
 
 
@@ -61,7 +62,7 @@ class Devices:
     # ---- Association ----
     def start_pairing(self) -> str:
         code = "".join(secrets.choice(ALPHABET) for _ in range(12))
-        self.pairing = {"code": code, "until": self.clock() + PAIR_SECONDS, "tries": PAIR_TRIES}
+        self.pairing = {"code": code, "until": self.clock() + PAIR_SECONDS, "tries": {}, "total": 0}
         return code
 
     def pairing_left(self) -> int:
@@ -72,13 +73,16 @@ class Devices:
     def cancel_pairing(self) -> None:
         self.pairing = None
 
-    def pair(self, name: str, pub: str, bio: bool, proof: str) -> tuple[dict, str]:
+    def pair(self, name: str, pub: str, bio: bool, proof: str, source: str = "") -> tuple[dict, str]:
         if not self.pairing_left():
             raise PairError("Code expiré ou déjà utilisé : affiche un nouveau code sur le PC.")
-        code = self.pairing["code"]
+        code, tries = self.pairing["code"], self.pairing["tries"]
+        if tries.get(source, 0) >= PAIR_TRIES:   # un appareil qui devine au hasard ne bloque pas les autres
+            raise PairError("Trop d'essais depuis cet appareil.")
         if not hmac.compare_digest(mac(code, "pair", pub, "1" if bio else "0", name).encode(), str(proof).encode()):
-            self.pairing["tries"] -= 1
-            if self.pairing["tries"] <= 0:
+            tries[source] = tries.get(source, 0) + 1
+            self.pairing["total"] += 1
+            if self.pairing["total"] >= PAIR_TOTAL:
                 self.pairing = None
             raise PairError("Code incorrect.")
         load_public(pub)

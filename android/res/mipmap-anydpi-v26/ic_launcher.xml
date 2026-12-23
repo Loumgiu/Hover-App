@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Images dessinées par installer/art/logo.py -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_back"/>
+    <foreground android:drawable="@mipmap/ic_front"/>
+    <monochrome android:drawable="@mipmap/ic_mono"/>
+</adaptive-icon>

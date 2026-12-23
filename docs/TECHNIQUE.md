@@ -34,7 +34,11 @@ Avec `--essai` : même installateur sous un autre nom et sur le port 8016, pour 
 Le fichier n'est pas signé : Windows peut afficher « éditeur inconnu ».
 
 ## Plusieurs PC
-L'application (version 5) garde une liste « Mes PC », avec une clé par PC ; « Déconnexion » y ramène. Chaque PC a son port local (18731, 18732…), donc ses propres réglages et son propre style.
+L'application (version 5) garde une liste « Mes PC », avec une clé par PC ; « Déconnexion » y ramène. Chaque PC a son port local (18731, 18732…), donc ses propres réglages. Le style, lui, est commun à tous les PC depuis la version 9 (`HoverApp.look` / `setLook`).
+
+Version 9 : « Mes PC » et ses animations sont une page livrée dans l'APK (`android/assets/seuil.*`, affichée par `Threshold.java`) et posée par-dessus celle du PC. Quand l'accueil est prêt, la page appelle `HoverApp.arrived(rectangles)`, « Mes PC » s'efface et rappelle `arriveGo()`, qui lance l'arrivée des fenêtres (fin de `static/skins.css`). Un PC pas à jour a un simple fondu. Tests : `tests/test_seuil.py`.
+
+Liaison chiffrée (version 10) : le PC a son certificat (`.tls.pem`, à ne jamais partager) et l'application en retient l'empreinte, lue dans le QR code, ou demandée une fois par Tailscale pour un téléphone déjà associé. Le même port sert le chiffré et le clair (`app/secure.py`) ; le clair n'est accepté que depuis le PC et Tailscale, plus l'association et le téléchargement de l'application. Demandes limitées à 256 Ko, 30 essais de connexion par minute et par appareil. Tests : `tests/test_secure.py`.
 Installer Hover sur un autre PC Windows : lancer `Hover-Setup.exe`. Sans installateur : copier ou cloner le projet, puis dans son dossier `powershell -ExecutionPolicy Bypass -File install.ps1`
 (Python, dépendances, démarrage automatique, raccourci ; l'ancien accès par lien y est fermé d'office). Ensuite, scanner son QR code.
 `android/build/` n'est pas versionné : sur ce PC, « Installer Hover » ne marche que si `Hover.apk` y a été copié.
@@ -102,12 +106,13 @@ Un appui ouvre le menu : barre d'adresse et navigation (‹ › ⟳ ✕) en haut
 « Réduire » rend l'interface complète, ⛶ revient au plein écran ; le choix est mémorisé. Le Bureau (fenêtres du PC) n'est pas concerné.
 
 ### Styles de l'application
-Paramètres > « Style de l'application » : **Lévitation** (par défaut), **Machine**, **Affiche** ou **Classique** (clair ou sombre). Le choix est mémorisé sur le téléphone (`rd_skin`).
+Paramètres > « Style de l'application » : **Lévitation** (par défaut), **Machine**, **Affiche**, **Immersion**, **Volets** ou **Horizon**. Le choix est mémorisé sur le téléphone (`rd_skin`).
 - `static/skins.js` : l'accueil de chaque style et le placement du menu de la bulle ; `static/skins.css` : couleurs, polices et formes (`[data-skin="…"]`).
 - Ajouter un style : une entrée dans `SKINS`, une fonction dans `HOME`, ses règles CSS, et son nom dans la liste du premier script de `index.html`.
 - Polices dans `static/fonts` (Google Fonts, licence OFL), servies par le PC.
 
 ### Ordre des fenêtres et vibrations
+- Immersion (la fenêtre choisie colore tout l'écran, on glisse de côté), Volets (une tranche par fenêtre, ouverte sous le doigt ; le menu marche pareil) et Horizon (on tire les fenêtres vers soi ; dans « Son », le soleil règle la luminosité et la mer le volume) partagent les mêmes gestes : `glide()` dans `static/skins.js`. Appui long pour déplacer une fenêtre, comme en Lévitation. Seule la fenêtre mise en avant demande une grande miniature (`/thumb?big=1`).
 - Lévitation : appui long (0,3 s) sur une fenêtre puis glisser, elle change de place dans la pile **et sur le PC** (`POST /api/windows/order`). Les réduites et les « toujours visibles » ne bougent pas.
 - Vibrations réglables dans les Paramètres (Non, Douces, Fortes) : `buzz('tick' | 'click' | 'heavy')` dans `index.html`. L'application Android doit être en version 3 (permission `VIBRATE`).
 

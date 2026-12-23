@@ -25,7 +25,7 @@ Windows 10 ou 11 (64 bits) et Android 11 ou plus récent. Gratuit, sans publicit
 
 Hover utilise [Tailscale](https://tailscale.com), un service indépendant qui relie ton téléphone et ton PC par un lien privé et chiffré, sans rien ouvrir sur ta box. Il est gratuit pour un usage personnel et demande un compte. L'installateur propose de l'ajouter, et la fenêtre Hover te guide ensuite.
 
-Sans Tailscale, Hover marche sur le même Wi-Fi que le PC. Dans ce cas, **l'image et la frappe ne sont pas chiffrées** : ne l'utilise que sur un Wi-Fi de confiance, jamais sur un Wi-Fi public.
+Sans Tailscale, Hover marche sur le même Wi-Fi que le PC. L'application chiffre alors elle-même la liaison et refuse toute machine qui n'est pas ton PC. Un navigateur sans l'application ne peut se connecter que par Tailscale.
 
 ## Ce que tu peux faire
 
@@ -33,15 +33,17 @@ Sans Tailscale, Hover marche sur le même Wi-Fi que le PC. Dans ce cas, **l'imag
 - Toucher, faire défiler, zoomer à deux doigts et écrire avec le clavier du téléphone
 - Regarder une vidéo du PC, avec le son sur le téléphone
 - Relier plusieurs PC et passer de l'un à l'autre
-- Choisir ton style : Lévitation, Machine, Affiche ou Classique
+- Choisir ton style : Lévitation, Machine, Affiche, Immersion, Volets ou Horizon
 
 ## Sécurité
 
 Hover donne le contrôle de ton PC : installe-le seulement sur tes propres machines.
 
 - Chaque téléphone a sa propre clé, créée dans sa puce de sécurité. Elle sert après ton empreinte ou le code du téléphone.
-- Le QR code est valable 10 minutes et une seule fois.
+- Le QR code est valable 10 minutes et une seule fois. Il porte aussi l'empreinte de ton PC, que l'application retient pour chiffrer la liaison.
 - Tu peux retirer un téléphone à tout moment depuis la fenêtre Hover : son accès est coupé aussitôt.
+- Le téléchargement de l'application depuis le PC n'est pas chiffré en Wi-Fi : fais la première installation sur un réseau de confiance.
+- Les mises à jour du PC viennent des publications GitHub de ce dépôt, vérifiées par leur empreinte SHA-256, sans signature distincte.
 - Hover n'a pas de serveur : rien n'est envoyé à ses auteurs.
 
 ## Limites

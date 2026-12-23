@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Mes PC</title>
+<style>
+  @font-face { font-family: Unbounded; src: url(unbounded.woff2) format("woff2"); font-weight: 400 700; }
+  @font-face { font-family: Figtree; src: url(figtree.woff2) format("woff2"); font-weight: 400 700; }
+  @font-face { font-family: Chivo; src: url(chivo.woff2) format("woff2"); font-weight: 400 800; }
+  @font-face { font-family: VT323; src: url(vt323.woff2) format("woff2"); }
+  @font-face { font-family: Anton; src: url(anton.woff2) format("woff2"); }
+  @font-face { font-family: Archivo; src: url(archivo.woff2) format("woff2"); font-weight: 400 700; }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+</style>
+</head>
+<body>
+<script src="seuil.js"></script>
+<script>
+  // Lien avec l'application (MainActivity.Pont). Les polices sont prêtes avant la première image : aucun texte ne change de forme en route.
+  Seuil.onPick = slot => Pont.pick(slot); Seuil.onEdit = slot => Pont.edit(slot); Seuil.onAdd = () => Pont.add();
+  Seuil.onReveal = direct => Pont.reveal(!!direct); Seuil.onClose = () => Pont.done(); Seuil.buzz = () => Pont.haptic();
+  const polices = ['600 30px Unbounded', '400 16px Figtree', '800 26px Chivo', '20px VT323', '30px Anton', '400 16px Archivo'].map(f => document.fonts.load(f));
+  Promise.race([Promise.all([Seuil.loaded, ...polices]), new Promise(k => setTimeout(k, 900))]).catch(() => {}).then(() => Pont.ready());
+</script>
+</body>
+</html>

@@ -57,6 +57,7 @@ app.state.token = auth.load_token()
 app.state.pin = pin.PinGate()
 app.state.devices = devices.Devices()
 app.state.suivi = suivi.Suivi()
+app.state.tls = None     # empreinte du certificat de ce PC, quand run.py sert la liaison chiffrée
 app.state.streams = {}   # flux en cours (pour le diagnostic de la fenêtre du PC)
 
 
@@ -149,10 +150,23 @@ async def _body(request: Request) -> dict:
 async def api_pair(request: Request):
     b = await _body(request)
     try:
-        device, proof = app.state.devices.pair(str(b.get("name", ""))[:200], str(b.get("pub", ""))[:400], b.get("bio") is True, str(b.get("mac", "")))
+        code = (app.state.devices.pairing or {}).get("code")
+        device, proof = app.state.devices.pair(str(b.get("name", ""))[:200], str(b.get("pub", ""))[:400], b.get("bio") is True, str(b.get("mac", "")),
+                                               request.client.host if request.client else "")
     except devices.PairError as e:
         raise HTTPException(status_code=403, detail=str(e))
-    return {"id": device["id"], "pc": platform.node(), "mac": proof}
+    answer = {"id": device["id"], "pc": platform.node(), "mac": proof}
+    if app.state.tls:   # empreinte du certificat, signée avec le code : personne ne peut la remplacer en route
+        answer |= {"tls": app.state.tls, "tls_mac": devices.mac(code, "tls", app.state.tls)}
+    return answer
+
+
+@app.get("/api/tls")
+async def api_tls():
+    """Empreinte du certificat (publique). Sert aux téléphones déjà associés, qui ne la demandent que par Tailscale."""
+    if not app.state.tls:
+        raise HTTPException(status_code=404, detail="Liaison chiffrée indisponible")
+    return {"sha256": app.state.tls}
 
 
 @app.post("/api/device/challenge")
@@ -257,13 +271,13 @@ _thumb_slots = asyncio.Semaphore(2)   # PrintWindow peut bloquer sur une appli f
 
 
 @app.get("/api/windows/{hwnd}/thumb")
-async def api_thumb(hwnd: int, request: Request):
+async def api_thumb(hwnd: int, request: Request, big: bool = False):
     _require_token(request)
     if not winapi.window_exists(hwnd):
         raise HTTPException(status_code=404, detail="Fenêtre introuvable")
     try:
         async with _thumb_slots:
-            data = await asyncio.wait_for(asyncio.to_thread(thumbs.thumbnail, hwnd), timeout=3)
+            data = await asyncio.wait_for(asyncio.to_thread(thumbs.thumbnail, hwnd, thumbs.WIDE if big else 560), timeout=3)
     except asyncio.TimeoutError:
         data = None
     if data is None:
@@ -896,7 +910,7 @@ async def pc_diagnostic() -> str:
     return "\n\n".join(x for x in (report, app.state.suivi.text()) if x)
 
 
-app.include_router(pc_routes.make_router(lambda: app.state.devices, pc_diagnostic, lambda: app.state.suivi))
+app.include_router(pc_routes.make_router(lambda: app.state.devices, pc_diagnostic, lambda: app.state.suivi, lambda: app.state.tls))
 
 
 @app.get("/")

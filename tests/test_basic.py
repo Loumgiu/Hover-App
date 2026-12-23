@@ -137,6 +137,10 @@ def test_styles_servis_et_revalides():
         assert f"/static/{f}" in page
         r = c.get(f"/static/{f}")
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"   # sinon le téléphone garderait un ancien style
+    assert "classique" not in page and "classique" not in c.get("/static/skins.js").text   # style retiré en 1.28
+    js = c.get("/static/skins.js").text
+    for style in ("levitation", "machine", "affiche", "immersion", "volets", "horizon"):
+        assert f"'{style}'" in page and f"    {style}: {{ nom:" in js and f"    {style}(h, L)" in js and f'[data-skin="{style}"]' in c.get("/static/skins.css").text
     for police in ("unbounded", "figtree", "chivo", "vt323", "anton", "archivo"):
         assert f"fonts/{police}.woff2" in c.get("/static/skins.css").text
         assert c.get(f"/static/fonts/{police}.woff2").status_code == 200

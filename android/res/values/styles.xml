@@ -6,4 +6,35 @@
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>
     </style>
+    <!-- Un thème par style : couleur de la fenêtre et du fond de l'icône à l'ouverture (voir MainActivity.dress) -->
+    <color name="fond_levitation">#0b2c35</color>
+    <style name="HoverLevitation" parent="HoverTheme">
+        <item name="android:windowBackground">@color/fond_levitation</item>
+        <item name="android:windowSplashScreenBackground">@color/fond_levitation</item>
+    </style>
+    <color name="fond_machine">#d5d6d1</color>
+    <style name="HoverMachine" parent="HoverTheme">
+        <item name="android:windowBackground">@color/fond_machine</item>
+        <item name="android:windowSplashScreenBackground">@color/fond_machine</item>
+    </style>
+    <color name="fond_affiche">#ffffff</color>
+    <style name="HoverAffiche" parent="HoverTheme">
+        <item name="android:windowBackground">@color/fond_affiche</item>
+        <item name="android:windowSplashScreenBackground">@color/fond_affiche</item>
+    </style>
+    <color name="fond_immersion">#17131f</color>
+    <style name="HoverImmersion" parent="HoverTheme">
+        <item name="android:windowBackground">@color/fond_immersion</item>
+        <item name="android:windowSplashScreenBackground">@color/fond_immersion</item>
+    </style>
+    <color name="fond_volets">#ffffff</color>
+    <style name="HoverVolets" parent="HoverTheme">
+        <item name="android:windowBackground">@color/fond_volets</item>
+        <item name="android:windowSplashScreenBackground">@color/fond_volets</item>
+    </style>
+    <color name="fond_horizon">#0e1c46</color>
+    <style name="HoverHorizon" parent="HoverTheme">
+        <item name="android:windowBackground">@color/fond_horizon</item>
+        <item name="android:windowSplashScreenBackground">@color/fond_horizon</item>
+    </style>
 </resources>

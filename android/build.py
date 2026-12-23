@@ -31,7 +31,10 @@ def main():
     (OUT / "classes").mkdir(parents=True)
     (OUT / "dex").mkdir()
     run(BT / "aapt2.exe", "compile", "--dir", HERE / "res", "-o", OUT / "res.zip")
-    run(BT / "aapt2.exe", "link", "-o", OUT / "base.apk", "-I", JAR, "--manifest", HERE / "AndroidManifest.xml",
+    shutil.copytree(HERE / "assets", OUT / "assets")   # « Mes PC » et ses animations, avec les polices de l'interface
+    for f in (HERE.parent / "static" / "fonts").glob("*.woff2"):
+        shutil.copy2(f, OUT / "assets")
+    run(BT / "aapt2.exe", "link", "-A", OUT / "assets", "-o", OUT / "base.apk", "-I", JAR, "--manifest", HERE / "AndroidManifest.xml",
         "--min-sdk-version", "30", "--target-sdk-version", "34", "--version-code", VERSION_CODE, "--version-name", f"1.{VERSION_CODE}", OUT / "res.zip")
     sources = [str(p) for p in (HERE / "src").rglob("*.java")]
     run(JDK / "bin" / "javac.exe", "-encoding", "UTF-8", "-source", "8", "-target", "8", "-Xlint:-options", "-classpath", JAR, "-d", OUT / "classes", *sources)

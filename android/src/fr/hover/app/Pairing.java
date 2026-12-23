@@ -69,6 +69,28 @@ final class Pairing {
         throw last;
     }
 
+    /** Empreinte du certificat annoncée par ce PC, ou null (PC pas à jour, injoignable). */
+    static String fingerprint(String host) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("http://" + host + "/api/tls").openConnection();
+            c.setConnectTimeout(1500);
+            c.setReadTimeout(2000);
+            c.setInstanceFollowRedirects(false);
+            try (InputStream in = c.getResponseCode() == 200 ? c.getInputStream() : null) {
+                if (in == null) return null;
+                byte[] buf = new byte[256];
+                int n = 0, r;
+                while (n < buf.length && (r = in.read(buf, n, buf.length - n)) > 0) n += r;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"sha256\":\\s*\"([0-9a-f]{64})\"").matcher(new String(buf, 0, n, StandardCharsets.UTF_8));
+                return m.find() ? m.group(1) : null;
+            } finally {
+                c.disconnect();
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     private static String[] exchange(HttpURLConnection r, String json) throws IOException {
         try (OutputStream o = r.getOutputStream()) {
             o.write(json.getBytes(StandardCharsets.UTF_8));

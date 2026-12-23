@@ -12,7 +12,8 @@ from . import winapi  # noqa: F401  (DPI awareness)
 
 PW_RENDERFULLCONTENT = 2
 TTL_OK, TTL_FAIL = 5.0, 30.0
-_cache: dict[int, tuple[float, bytes | None]] = {}
+WIDE = 1100   # grande miniature : la fenêtre mise en avant par les styles Immersion, Volets et Horizon
+_cache: dict[tuple[int, int], tuple[float, bytes | None]] = {}
 
 
 def _snapshot(hwnd: int, max_width: int) -> bytes | None:
@@ -49,14 +50,14 @@ def _snapshot(hwnd: int, max_width: int) -> bytes | None:
 def thumbnail(hwnd: int, max_width: int = 560) -> bytes | None:
     """Miniature JPEG, ou None (fenêtre réduite, rendu impossible). Résultat mis en cache quelques secondes."""
     now = time.monotonic()
-    hit = _cache.get(hwnd)
+    hit = _cache.get((hwnd, max_width))
     if hit and now - hit[0] < (TTL_OK if hit[1] else TTL_FAIL):
         return hit[1]
     try:
         data = _snapshot(hwnd, max_width)
     except Exception:
         data = None
-    _cache[hwnd] = (now, data)
+    _cache[hwnd, max_width] = (now, data)
     if len(_cache) > 200:   # évite une croissance sans fin
         for k in [k for k, v in _cache.items() if now - v[0] > TTL_FAIL]:
             _cache.pop(k, None)

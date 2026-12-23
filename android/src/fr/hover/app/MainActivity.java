@@ -10,6 +10,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,6 +27,7 @@ import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -40,7 +43,6 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -58,31 +60,31 @@ import org.json.JSONObject;
 /** Hover : une fenêtre plein écran qui affiche la page servie par le PC. Toute l'interface vit sur le PC : une mise à jour du
  *  serveur est visible au prochain chargement, sans refaire cet APK. */
 public class MainActivity extends Activity {
-    private static final String PREFS = "hover", PCS = "pcs", NOW = "now";
+    private static final String PREFS = "hover", PCS = "pcs", NOW = "now", LOOK = "look";
     private static final int MAX_PCS = 12;
     private static final int UNLOCK = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
     private FrameLayout root;
     private WebView web;
     private NativeVideo video;             // vidéo affichée sous la page
-    private LinearLayout setup, cards;
-    private ScrollView picker;
-    private TextView note;
-    private int editing = -1, probe = 0;   // PC dont on change l'adresse ; numéro du dernier relevé « en ligne »
+    private Threshold front;               // « Mes PC » et ses animations, par-dessus la page
+    private LinearLayout setup;
+    private int editing = -1, probe = 0, trip = 0;   // PC dont on change l'adresse ; numéro du dernier relevé « en ligne », de la dernière ouverture
     private TextView message;
     private EditText field, codeField;
     private TextView setupTitle;
     private Button scan, byHand, go;
     private Button cancel;
-    private boolean loadedOnce = false, failed = false;
+    private boolean failed = false;
     private volatile String direct = "";   // adresse utilisée sans le relais (HTTPS)
 
     @Override
     protected void onCreate(Bundle state) {
+        dress();
         super.onCreate(state);
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
+        root.setBackgroundColor(Color.parseColor(paint()[0]));   // couleur du style pendant le démarrage ; noir ensuite, sous la vidéo
 
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);   // la vidéo native est dessous ; le fond noir vient de « root »
@@ -94,7 +96,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
-        s.setUserAgentString(s.getUserAgentString() + " HoverApp/7");
+        s.setUserAgentString(s.getUserAgentString() + " HoverApp/10");
         web.addJavascriptInterface(new Bridge(), "HoverApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -103,24 +105,30 @@ public class MainActivity extends Activity {
                 JSONObject pc = pc(now());
                 if (req.isForMainFrame() && pc != null) {
                     failed = true;
-                    showPicker("Impossible de joindre « " + pc.optString("name") + " ». Vérifie qu'il est allumé avec Hover lancé, et que Tailscale est activé sur ce téléphone si tu n'es pas sur le même Wi-Fi.");
+                    trip++;
+                    String text = Relay.at(now()).stranger() ? "La machine qui a répondu n'est pas « " + pc.optString("name") + " » : connexion bloquée. Si tu as réinstallé Hover sur ce PC, associe de nouveau le téléphone."
+                            : "Impossible de joindre « " + pc.optString("name") + " ». Vérifie qu'il est allumé avec Hover lancé, et que Tailscale est activé sur ce téléphone si tu n'es pas sur le même Wi-Fi.";
+                    if (front.covering()) {
+                        front.fail(text);
+                        check();
+                    } else showPicker(text);
                 }
             }
 
             @Override
             public void onPageFinished(WebView v, String url) {
-                if (!failed && !url.startsWith("about:") && now() >= 0) {
-                    loadedOnce = true;
-                    setup.setVisibility(View.GONE);
-                    picker.setVisibility(View.GONE);
-                }
+                if (failed || url.startsWith("about:") || now() < 0) return;
+                setup.setVisibility(View.GONE);
+                int mine = trip;   // un PC pas encore à jour ne dit pas quand son accueil est prêt : simple fondu
+                v.evaluateJavascript("typeof arriveGo", kind -> { if (kind == null || !kind.contains("function")) land(mine); });
+                v.postDelayed(() -> land(mine), 9000);
             }
         });
         root.addView(video.view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        buildPicker();
-        root.addView(picker, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        front = new Threshold(this, new Front());
+        root.addView(front.view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         buildSetup();
         root.addView(setup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setup.setVisibility(View.GONE);
@@ -130,7 +138,6 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
             web.setPadding(0, 0, 0, ime);
-            cards.setPadding(dp(24), dp(28) + insets.getInsets(WindowInsets.Type.systemBars()).top, dp(24), dp(28));
             setup.setPadding(dp(24), dp(24) + insets.getInsets(WindowInsets.Type.systemBars()).top, dp(24), dp(24) + ime);
             return insets;
         });
@@ -138,7 +145,52 @@ public class MainActivity extends Activity {
         fastestScreen();
         hideBars();
         loadSaved();
+        holdSplash();
         if (state == null && !offerPairing(getIntent())) openGift();
+    }
+
+    // ---- Style : celui choisi dans la page du PC, gardé ici pour « Mes PC » et pour l'ouverture ----
+    private String look() {
+        String s = prefs().getString(LOOK, "");
+        return s.matches("levitation|machine|affiche|immersion|volets|horizon") ? s : "levitation";
+    }
+
+    /** Fond (haut, bas), texte, texte discret, bouton, texte du bouton. */
+    private String[] paint() {
+        switch (look()) {
+            case "machine": return new String[]{"#e2e3de", "#c9cac4", "#1d1f1e", "#555854", "#f2541b", "#1d0a02"};
+            case "affiche": return new String[]{"#ffffff", "#ffffff", "#101014", "#55555f", "#2438ff", "#ffffff"};
+            case "immersion": return new String[]{"#17131f", "#4a2560", "#ffffff", "#d8d0e0", "#ffffff", "#17131f"};
+            case "volets": return new String[]{"#ffffff", "#ffffff", "#111111", "#55555a", "#111111", "#ffffff"};
+            case "horizon": return new String[]{"#0e1c46", "#345c9e", "#ffffff", "#e6eefb", "#ffffff", "#122042"};
+            default: return new String[]{"#0b2c35", "#17505c", "#ffffff", "#c3d8da", "#ff6a4d", "#35100a"};
+        }
+    }
+
+    /** Thème Android du style : fond de la fenêtre, et celui de l'icône affichée par Android à la prochaine ouverture. */
+    private void dress() {
+        String s = look();
+        int theme = getResources().getIdentifier("Hover" + s.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + s.substring(1), "style", getPackageName());
+        if (theme == 0) return;
+        setTheme(theme);
+        if (Build.VERSION.SDK_INT >= 31) getSplashScreen().setSplashScreenTheme(theme);
+    }
+
+    /** L'icône d'Android reste jusqu'à ce que notre animation puisse commencer : pas d'écran vide entre les deux. */
+    private void holdSplash() {
+        if (!front.covering()) return;
+        long start = System.currentTimeMillis();
+        root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (!front.ready() && System.currentTimeMillis() - start < 1500) {
+                    root.postInvalidateDelayed(16);
+                    return false;
+                }
+                root.getViewTreeObserver().removeOnPreDrawListener(this);
+                return true;
+            }
+        });
     }
 
     /** Écran 90 ou 120 Hz : Android reste souvent à 60 si l'application ne demande rien. */
@@ -159,7 +211,7 @@ public class MainActivity extends Activity {
         Uri u = Uri.parse(url);
         int port = u.getPort() > 0 ? u.getPort() : 80;
         direct = u.getEncodedAuthority();
-        if ("http".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && relay.target(u.getHost() + ":" + port)) {
+        if ("http".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && relay.target(null, u.getHost() + ":" + port)) {
             direct = "";
             url = u.buildUpon().encodedAuthority("127.0.0.1:" + relay.port).build().toString();
         }
@@ -188,7 +240,6 @@ public class MainActivity extends Activity {
         setup = new LinearLayout(this);
         setup.setOrientation(LinearLayout.VERTICAL);
         setup.setGravity(Gravity.CENTER_VERTICAL);
-        setup.setBackground(sky());
         TextView title = setupTitle = new TextView(this);
         title.setTextColor(Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -293,7 +344,13 @@ public class MainActivity extends Activity {
         return prefs().getInt(NOW, -1);
     }
 
+    /** Ouvre ce PC avec l'animation de lancement (démarrage, association, nouvelle adresse). */
     private void openPc(int slot) {
+        if (pc(slot) != null) front.launch(look(), pcs(), slot);
+        load(slot);
+    }
+
+    private void load(int slot) {
         JSONObject pc = pc(slot);
         if (pc == null) {
             showPicker(null);
@@ -301,105 +358,124 @@ public class MainActivity extends Activity {
         }
         prefs().edit().putInt(NOW, slot).commit();
         failed = false;
+        trip++;
         setup.setVisibility(View.GONE);
-        note.setText("Connexion à « " + pc.optString("name") + " »…");
         if (pc.has("url")) {
             open(slot, pc.optString("url"));
             return;
         }
+        if (pc.has("id") && pc.optString("tls").isEmpty() && vpn()) learn(slot, pc);
+        else reach(slot, pc);
+    }
+
+    private void reach(int slot, JSONObject pc) {
         String[] hosts = pc.optString("hosts").split(",");
+        String pin = pc.optString("tls");
         Relay relay = Relay.at(slot);
-        boolean ok = relay.target(hosts);
+        boolean ok = relay.target(pin, hosts);
+        if (!ok && !pin.isEmpty()) {   // jamais de liaison en clair vers un PC qu'on sait vérifier
+            showPicker("Le relais du téléphone n'a pas démarré. Ferme Hover puis rouvre-le.");
+            return;
+        }
         direct = ok ? "" : hosts[0];
         web.loadUrl("http://" + (ok ? "127.0.0.1:" + relay.port : hosts[0]) + "/");
     }
 
-    private GradientDrawable sky() {
-        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#0b2c35"), Color.parseColor("#17505c")});
+    private boolean vpn() {
+        ConnectivityManager m = getSystemService(ConnectivityManager.class);
+        NetworkCapabilities c = m == null ? null : m.getNetworkCapabilities(m.getActiveNetwork());
+        return c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
     }
 
-    private GradientDrawable round(String color) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(Color.parseColor(color));
-        g.setCornerRadius(dp(18));
-        return g;
+    /** Téléphone associé avant la liaison chiffrée : l'empreinte du PC est demandée une fois, par Tailscale seulement. */
+    private void learn(int slot, JSONObject pc) {
+        int mine = trip;
+        new Thread(() -> {
+            String pin = null;
+            for (String h : pc.optString("hosts").split(",")) {
+                if (pin == null && h.matches("100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.[0-9]{1,3}\\.[0-9]{1,3}:[0-9]{1,5}")) pin = Pairing.fingerprint(h);
+            }
+            String found = pin;
+            runOnUiThread(() -> {
+                if (isDestroyed() || mine != trip || now() != slot) return;
+                if (found != null) {
+                    try {
+                        store(slot, pc.put("tls", found));
+                    } catch (JSONException e) {
+                        return;
+                    }
+                }
+                reach(slot, pc);
+            });
+        }).start();
     }
 
-    private TextView text(String s, int size, String color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(size);
-        t.setTextColor(Color.parseColor(color));
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        return t;
-    }
-
-    private void buildPicker() {
-        cards = new LinearLayout(this);
-        cards.setOrientation(LinearLayout.VERTICAL);
-        cards.setPadding(dp(24), dp(28), dp(24), dp(28));
-        picker = new ScrollView(this);
-        picker.setFillViewport(true);
-        picker.setBackground(sky());
-        picker.setClickable(true);
-        picker.addView(cards);
-        picker.setVisibility(View.GONE);
-        note = text("", 15, "#a9c9cd", false);
-        note.setPadding(0, dp(8), 0, dp(20));
+    /** Secours : la page du PC est là mais n'a pas prévenu ; on la montre quand même. */
+    private void land(int mine) {
+        if (mine == trip && !failed && now() >= 0 && front.covering()) front.arrive(new JSONArray(), true);
     }
 
     /** Écran « Mes PC » : un appui ouvre le PC. */
     private void showPicker(String text) {
         JSONArray all = pcs();
         if (all.length() == 0) {
+            front.hide();
             showSetup(text, -1);
             return;
         }
-        int round = ++probe;
         setup.setVisibility(View.GONE);
-        cards.removeAllViews();
-        cards.addView(text("Mes PC", 32, "#ffffff", true));
-        note.setText(text != null ? text : "Choisis l'ordinateur à contrôler.");
-        cards.addView(note);
+        front.list(look(), all, text);
+        check();
+    }
+
+    /** Relève quels PC répondent. */
+    private void check() {
+        JSONArray all = pcs();
+        int round = ++probe;
         for (int i = 0; i < all.length(); i++) {
             JSONObject pc = all.optJSONObject(i);
             int slot = pc.optInt("slot");
-            LinearLayout card = new LinearLayout(this), names = new LinearLayout(this);
-            card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setBackground(round("#eef6f5"));
-            card.setPadding(dp(20), dp(16), dp(8), dp(16));
-            card.setMinimumHeight(dp(84));
-            names.setOrientation(LinearLayout.VERTICAL);
-            names.addView(text(pc.optString("name"), 20, "#0b2c35", true));
-            TextView state = text("Recherche…", 14, "#42656d", false);
-            names.addView(state);
-            card.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            TextView more = text("Modifier", 15, "#a5341c", true);
-            more.setPadding(dp(14), dp(14), dp(14), dp(14));
-            more.setContentDescription("Modifier " + pc.optString("name"));
-            more.setOnClickListener(v -> manage(slot));
-            card.addView(more);
-            card.setOnClickListener(v -> openPc(slot));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = dp(14);
-            cards.addView(card, lp);
             String[] hosts = pc.has("url") ? Pairing.cleanHosts(Uri.parse(pc.optString("url")).getEncodedAuthority()) : pc.optString("hosts").split(",");
             new Thread(() -> {
                 boolean up = hosts != null && Relay.reachable(hosts);
-                runOnUiThread(() -> {
-                    if (round != probe) return;
-                    state.setText(up ? "● En ligne" : "Éteint ou injoignable");
-                    if (up) state.setTextColor(Color.parseColor("#0d6b49"));
-                });
+                runOnUiThread(() -> { if (round == probe && !isDestroyed()) front.up(slot, up); });
             }).start();
         }
-        TextView add = text("Ajouter un PC", 18, "#35100a", true);
-        add.setGravity(Gravity.CENTER);
-        add.setBackground(round("#ff6a4d"));
-        add.setPadding(dp(16), dp(17), dp(16), dp(17));
-        add.setOnClickListener(v -> showSetup(null, -1));
-        cards.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        picker.setVisibility(View.VISIBLE);
+    }
+
+    private class Front implements Threshold.Host {
+        @Override
+        public void picked(int slot) {
+            load(slot);
+        }
+
+        @Override
+        public void edit(int slot) {
+            manage(slot);
+        }
+
+        @Override
+        public void add() {
+            showSetup(null, -1);
+        }
+
+        @Override
+        public void reveal(boolean direct) {
+            root.setBackgroundColor(Color.BLACK);
+            web.evaluateJavascript("typeof arriveGo === 'function' && arriveGo(" + direct + ")", null);
+        }
+
+        @Override
+        public void done() {
+            root.setBackgroundColor(Color.BLACK);
+            front.hide();
+            web.requestFocus();
+        }
+
+        @Override
+        public void haptic() {
+            if (prefs().getBoolean("touch", true)) buzz("tick", false);
+        }
     }
 
     private void manage(int slot) {
@@ -442,9 +518,10 @@ public class MainActivity extends Activity {
 
     private void leave() {
         prefs().edit().putInt(NOW, -1).commit();
-        loadedOnce = false;
+        trip++;
         video.hide();
-        web.loadUrl("about:blank");
+        web.stopLoading();
+        web.postDelayed(() -> { if (now() < 0) web.loadUrl("about:blank"); }, 400);   // une fois « Mes PC » par-dessus
     }
 
     private void showSetup(String text, int slot) {
@@ -456,6 +533,27 @@ public class MainActivity extends Activity {
         field.setText(pc == null ? "" : pc.has("url") ? pc.optString("url") : pc.optString("hosts"));
         codeField.setText("");
         cancel.setVisibility(pcs().length() > 0 ? View.VISIBLE : View.GONE);
+        String[] c = paint();
+        setup.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor(c[0]), Color.parseColor(c[1])}));
+        setupTitle.setTextColor(Color.parseColor(c[2]));
+        message.setTextColor(Color.parseColor(c[3]));
+        for (EditText e : new EditText[]{field, codeField}) {
+            e.setTextColor(Color.parseColor(c[2]));
+            e.setHintTextColor(Color.parseColor(c[3]));
+        }
+        for (Button b : new Button[]{scan, byHand, go, cancel}) {
+            b.setAllCaps(false);
+            b.setTextSize(17);
+            b.setTextColor(Color.parseColor(b == scan || b == go ? c[5] : c[2]));
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(dp(16));
+            if (b == scan || b == go) g.setColor(Color.parseColor(c[4]));
+            else g.setStroke(dp(1), Color.parseColor(c[3]));
+            b.setBackground(g);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+            p.topMargin = dp(12);
+            b.setLayoutParams(p);
+        }
         setup.setVisibility(View.VISIBLE);
     }
 
@@ -491,7 +589,7 @@ public class MainActivity extends Activity {
                 message.setText("Adresse illisible. Exemple : 192.168.1.20:8000");
             } else if (!typed.isEmpty()) {
                 if (code == null) message.setText("Le code contient 12 caractères, comme AB12-CD34-EF56.");
-                else pair(hosts, code);
+                else pair(hosts, code, null);
             } else if (pc != null && pc.has("id")) {   // déjà associé : seule l'adresse change
                 try {
                     store(editing, pc.put("hosts", String.join(",", hosts)));
@@ -558,17 +656,28 @@ public class MainActivity extends Activity {
             return;
         }
         String name = String.valueOf(u.getQueryParameter("n"));
+        String f = u.getQueryParameter("f"), pin = f != null && f.matches("[0-9a-f]{64}") ? f : null;
         new AlertDialog.Builder(this).setTitle("Associer ce téléphone ?")
                 .setMessage("PC : " + name.substring(0, Math.min(40, name.length())) + "\nAdresse : " + String.join(", ", hosts)
                         + "\n\nAccepte seulement si tu viens de scanner le QR code sur ton propre PC.")
-                .setPositiveButton("Associer", (d, w) -> pair(hosts, code)).setNegativeButton("Annuler", null).show();
+                .setPositiveButton("Associer", (d, w) -> pair(hosts, code, pin)).setNegativeButton("Annuler", null).show();
+    }
+
+    /** Effets réglés par le fabricant du téléphone : plus nets qu'une simple durée. */
+    private void buzz(String kind, boolean strong) {
+        Vibrator v = getSystemService(Vibrator.class);
+        if (v == null || !v.hasVibrator()) return;
+        int e = "heavy".equals(kind) ? (strong ? VibrationEffect.EFFECT_DOUBLE_CLICK : VibrationEffect.EFFECT_HEAVY_CLICK)
+                : "click".equals(kind) ? (strong ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK)
+                : strong ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_TICK;
+        v.vibrate(VibrationEffect.createPredefined(e));
     }
 
     private void tell(String text) {
         new AlertDialog.Builder(this).setMessage(text).setPositiveButton("OK", null).show();
     }
 
-    private void pair(String[] hosts, String code) {
+    private void pair(String[] hosts, String code, String shown) {
         AlertDialog wait = new AlertDialog.Builder(this).setMessage("Association en cours…").setCancelable(false).show();
         new Thread(() -> {
             String alias = "hover-" + System.currentTimeMillis(), error;
@@ -583,6 +692,13 @@ public class MainActivity extends Activity {
                 if (!"200".equals(r[0])) throw new IOException(body.optString("detail", "erreur " + r[0]));
                 String id = body.getString("id");
                 if (!Pairing.same(Pairing.mac(code, "paired", id), body.getString("mac"))) throw new IOException("ce PC n'a pas affiché ce code");
+                // empreinte du certificat : celle du QR code lu sur l'écran du PC, sinon celle de la réponse, signée avec le code
+                String pin = body.optString("tls");
+                if (!pin.isEmpty() && !Pairing.same(Pairing.mac(code, "tls", pin), body.optString("tls_mac"))) throw new IOException("réponse modifiée en route");
+                if (shown != null) {
+                    if (!pin.isEmpty() && !pin.equals(shown)) throw new IOException("ce n'est pas le PC du QR code");
+                    pin = shown;
+                }
                 String windows = body.optString("pc", "PC");
                 int place = samePc(windows, hosts);
                 JSONObject old = pc(place);
@@ -590,7 +706,7 @@ public class MainActivity extends Activity {
                 if (place < 0) throw new IOException("trop de PC, oublies-en un d'abord");
                 boolean named = old != null && !old.optString("name").equals("Mon PC");
                 store(place, new JSONObject().put("slot", place).put("name", named ? old.optString("name") : windows).put("pc", windows)
-                        .put("hosts", String.join(",", hosts)).put("id", id).put("alias", alias).put("bio", bio));
+                        .put("hosts", String.join(",", hosts)).put("id", id).put("alias", alias).put("bio", bio).put("tls", pin));
                 if (old != null && old.has("alias")) deleteKey(old.optString("alias"));
                 slot = place;
                 error = null;
@@ -695,7 +811,11 @@ public class MainActivity extends Activity {
 
     private void loadSaved() {
         if (now() >= 0) openPc(now());
-        else showPicker(null);
+        else if (pcs().length() == 0) showSetup(null, -1);
+        else {
+            front.launch(look(), pcs(), -1);
+            check();
+        }
     }
 
     private void closeSetup() {
@@ -709,7 +829,13 @@ public class MainActivity extends Activity {
             closeSetup();
             return;
         }
-        if (picker.getVisibility() == View.VISIBLE || setup.getVisibility() == View.VISIBLE) {
+        if (front.covering() && now() >= 0 && !failed) {   // connexion en cours : on revient à la liste
+            leave();
+            front.fail(null);
+            check();
+            return;
+        }
+        if (front.covering() || setup.getVisibility() == View.VISIBLE) {
             moveTaskToBack(true);
             return;
         }
@@ -722,11 +848,13 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (front.covering()) front.view.onResume();
     }
 
     @Override
     protected void onPause() {
         web.onPause();
+        front.view.onPause();
         super.onPause();
     }
 
@@ -758,15 +886,37 @@ public class MainActivity extends Activity {
             return pc == null ? "" : pc.optString("name");
         }
 
-        /** Effets réglés par le fabricant du téléphone : plus nets qu'une simple durée. */
+        /** Style de l'interface, commun à tous les PC ; vide tant qu'aucun n'a été choisi. */
+        @JavascriptInterface
+        public String look() {
+            return prefs().getString(LOOK, "");
+        }
+
+        @JavascriptInterface
+        public void setLook(String look, boolean touch) {
+            if (look == null || !look.matches("[a-z]{1,20}")) return;
+            prefs().edit().putString(LOOK, look).putBoolean("touch", touch).apply();
+            runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= 31 && !isDestroyed()) dress(); });
+        }
+
+        /** L'accueil (ou l'écran de verrouillage) est prêt. Vrai si « Mes PC » le cache encore et va s'effacer. */
+        @JavascriptInterface
+        public boolean arrived(String rects, boolean plain) {
+            if (!front.covering()) return false;
+            JSONArray r;
+            try {
+                r = new JSONArray(rects);
+            } catch (JSONException e) {
+                r = new JSONArray();
+            }
+            JSONArray all = r;
+            runOnUiThread(() -> { if (!isDestroyed()) front.arrive(all, plain); });
+            return true;
+        }
+
         @JavascriptInterface
         public void haptic(String kind, boolean strong) {
-            Vibrator v = getSystemService(Vibrator.class);
-            if (v == null || !v.hasVibrator()) return;
-            int e = "heavy".equals(kind) ? (strong ? VibrationEffect.EFFECT_DOUBLE_CLICK : VibrationEffect.EFFECT_HEAVY_CLICK)
-                    : "click".equals(kind) ? (strong ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK)
-                    : strong ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_TICK;
-            v.vibrate(VibrationEffect.createPredefined(e));
+            buzz(kind, strong);
         }
 
         @JavascriptInterface
@@ -788,7 +938,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "7";
+            return "10";
         }
 
         // Lecteur vidéo natif (voir NativeVideo)

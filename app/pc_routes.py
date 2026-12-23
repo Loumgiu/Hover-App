@@ -27,7 +27,7 @@ def is_local(request: Request) -> bool:
     return client in mine and (request.url.hostname or "") in mine | {"localhost"}
 
 
-def make_router(devices, diagnostic=None, suivi=None) -> APIRouter:
+def make_router(devices, diagnostic=None, suivi=None, tls=None) -> APIRouter:
     """devices : fonction qui renvoie le registre des téléphones. diagnostic : fonction asynchrone qui renvoie le rapport à copier."""
     r, cache = APIRouter(include_in_schema=False), {"at": -1e9, "ts": None, "net": "absent"}
 
@@ -70,9 +70,11 @@ def make_router(devices, diagnostic=None, suivi=None) -> APIRouter:
         adr, code = await addresses(request), devices().start_pairing()
         hosts = ",".join(h for h in (adr["ts"], adr["lan"]) if h)   # Tailscale d'abord : chiffré, et valable partout
 
+        pin = f"&f={tls()}" if tls and tls() else ""   # empreinte du certificat : le téléphone la lit sur l'écran du PC, pas sur le réseau
+
         def qr(host):   # tout est après « # » : rien de tout cela n'est envoyé sur le réseau ni écrit dans un journal
             buf = io.BytesIO()
-            segno.make(f"http://{host}/pair#c={code}&h={quote(hosts)}&n={quote(platform.node())}", error="m").save(
+            segno.make(f"http://{host}/pair#c={code}&h={quote(hosts)}&n={quote(platform.node())}{pin}", error="m").save(
                 buf, kind="svg", xmldecl=False, svgns=True, border=2, dark="#0b2c35", light="#ffffff", omitsize=True)
             return buf.getvalue().decode()
         return {"code": code, "left": devices().pairing_left(), "qr": {"lan": qr(adr["lan"]), "ts": qr(adr["ts"]) if adr["ts"] else None}}

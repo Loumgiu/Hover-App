@@ -32,6 +32,7 @@ const h = new URLSearchParams(location.hash.slice(1)), miss = t => { const m = d
 document.querySelector('#two h2').textContent = 'Associer ce téléphone' + (h.get('n') ? ' à ' + h.get('n') : '');
 if (/^[0-9A-Z]{12}$/.test(h.get('c') || '') && h.get('h')) {
   const q = new URLSearchParams({ c: h.get('c'), h: h.get('h'), n: h.get('n') || '' });
+  if (h.get('f')) q.set('f', h.get('f'));
   document.getElementById('open').href = `intent://pair?${q}#Intent;scheme=hover;package=fr.hover.app;S.browser_fallback_url=${encodeURIComponent(location.origin + '/pair?absente#' + h)};end`;
   if (location.search === '?absente') miss("L'application Hover n'est pas installée, ou elle est trop ancienne. Installe-la ci-dessous, puis appuie de nouveau sur « Associer ».");
   // L'APK est complété ici, dans le téléphone : adresse et code prennent la place du remplissage du bloc de signature (voir Gift.java)

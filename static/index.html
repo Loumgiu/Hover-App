@@ -3,28 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content">
-<meta name="theme-color" content="#f3f5fa">
+<meta name="theme-color" content="#0b2c35">
 <link rel="manifest" href="/static/manifest.webmanifest">
-<link rel="icon" href="/static/icon-192.png">
-<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="icon" href="/static/icon-192.png?v=2">
+<link rel="apple-touch-icon" href="/static/icon-192.png?v=2">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>
-  { const d = document.documentElement.dataset, k = localStorage.getItem('rd_skin');   // avant le premier affichage : pas de flash d'un autre style
-    d.theme = localStorage.getItem('rd_theme') || 'light'; d.skin = ['levitation', 'machine', 'affiche', 'classique'].includes(k) ? k : 'levitation';
-    if (d.skin !== 'classique') d.sk = ''; }
+  { const d = document.documentElement.dataset, A = window.HoverApp, k = (A && A.look && A.look()) || localStorage.getItem('rd_skin');   // un seul style pour tous les PC dans l'application ; avant le premier affichage : pas de flash d'un autre style
+    d.skin = ['levitation', 'machine', 'affiche', 'immersion', 'volets', 'horizon'].includes(k) ? k : 'levitation'; d.sk = ''; }
 </script>
 <title>Hover</title>
 <style>
-  /* Charte : thème clair par défaut, sombre en option (Paramètres). Toutes les couleurs passent par ces variables. */
+  /* Couleurs de secours : chaque style de static/skins.css redéfinit toutes ces variables. */
   :root { --bg: #f3f5fa; --card: #ffffff; --text: #101828; --muted: #667085; --line: #e4e7ec; --field: #ffffff;
           --accent: #2563eb; --accent-soft: #e8f0ff; --accent-text: #1d4ed8; --btn: #ffffff; --btn-active: #eef2f7;
           --overlay: #fffffff2; --thumb: #e9edf4; --pad-hint: #c3cad8; --ok: #16a34a; --ok-bg: #e9f7ee; --danger: #d92d20;
           --shadow: 0 1px 3px rgba(16,24,40,.10), 0 1px 2px rgba(16,24,40,.06); }
-  [data-theme="dark"] { --bg: #0b0e14; --card: #131a29; --text: #e6e9f0; --muted: #8b93a7; --line: #2b3347; --field: #121826;
-          --accent: #4a8cff; --accent-soft: #1c2a4a; --accent-text: #cfe0ff; --btn: #1b2130; --btn-active: #2b3347;
-          --overlay: #0b0e14f2; --thumb: #0b0e14; --pad-hint: #34405a; --ok: #34d27b; --ok-bg: #12301f; --danger: #ff9b9b;
-          --shadow: none; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   button { font: inherit; color: inherit; background: var(--btn); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
@@ -33,8 +28,6 @@
   .screen { display: none; }
   .screen.on { display: block; }
   .brand { display: flex; align-items: center; gap: 10px; }
-  .logo { width: 36px; height: 36px; border-radius: 11px; background: var(--accent); display: grid; place-items: center; flex: none; }
-  .logo svg { width: 20px; height: 20px; fill: #fff; }
   .brand b { font-size: 20px; letter-spacing: -.2px; }
 
   /* Verrouillage */
@@ -42,7 +35,6 @@
   #lockHead { display: flex; align-items: center; }
   #net { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--ok-bg); color: var(--ok); font-size: 14px; font-weight: 500; }
   #net.warn { background: #fff4e5; color: #b54708; }
-  [data-theme="dark"] #net.warn { background: #3a2a10; color: #fdb022; }
   #net div::before { content: '● '; font-size: 10px; vertical-align: 1px; }
   #lockCard { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 22px 16px 26px; display: flex; flex-direction: column; align-items: center; }
   #lockCard h1 { margin: 0 0 18px; font-size: 19px; font-weight: 600; }
@@ -66,30 +58,16 @@
   #pc { display: block; max-width: 48vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   #head .icon { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
   #search { width: 100%; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: inherit; font: inherit; margin-bottom: 12px; box-shadow: var(--shadow); }
-  #pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
-  #pills button { flex: none; border-radius: 999px; padding: 6px 14px; font-size: 14px; background: var(--card); }
-  #pills button.on { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
-  #count { display: flex; justify-content: space-between; margin: 10px 2px 8px; }
-  #count span:last-child { color: var(--muted); font-size: 14px; }
-  #grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .tile { text-align: left; padding: 6px 6px 10px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
-          display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .tile .top { display: flex; gap: 8px; align-items: center; min-width: 0; padding: 0 4px; }
   .avatar { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; color: #fff; }
-  .tile .names { min-width: 0; }
-  .tile b, .tile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tile b { font-size: 14px; }
-  .tile small { color: var(--muted); font-size: 12px; }
-  .preview { height: 92px; border-radius: 11px; background: var(--thumb) center top / cover no-repeat; display: grid; place-items: center; color: var(--pad-hint); font-size: 12px; overflow: hidden; }
   #msg { padding: 8px 2px; color: var(--danger); }
   #mobileTitle { margin: 4px 2px 8px; font-weight: 600; }
   body:not(.withBrowser) #mobileTitle, body:not(.withBrowser) #shortcuts { display: none; }   /* navigateur mobile intégré : désactivé pour le moment */
   #shortcuts { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
   #shortcuts button { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
-  #empty { color: var(--muted); text-align: center; padding: 30px 0; }
   #homeSeg { margin-bottom: 12px; }
   .avatar.logo { background-color: transparent !important; background-size: contain; background-repeat: no-repeat; background-position: center; }
   /* Liste des applications installées */
+  .letter.all { display: none; }
   .letter { margin: 14px 4px 4px; font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .5px; }
   .approw { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 10px; margin-bottom: 6px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
   .approw .avatar { width: 40px; height: 40px; border-radius: 10px; font-size: 18px; }
@@ -99,14 +77,6 @@
   .approw small.live { color: var(--ok); font-weight: 600; }
   .approw .star { flex: none; border: 0; background: none; font-size: 22px; padding: 4px 8px; color: var(--pad-hint); }
   .approw .star.on { color: #f5a623; }
-  /* Barre d'onglets du bas */
-  #tabs { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--overlay); border-top: 1px solid var(--line);
-          padding: 6px 8px max(8px, env(safe-area-inset-bottom)); backdrop-filter: blur(10px); }
-  body.tabs #tabs { display: flex; }
-  #tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; padding: 6px 0; font-size: 11.5px; color: var(--muted); }
-  #tabs button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #tabs button.on { color: var(--accent); font-weight: 600; }
-  #tabs button.off { opacity: .45; }
   /* Paramètres */
   /* Réglages : un sommaire, puis une page par thème */
   #settings:not([data-page]) .card { display: none !important; } #settings[data-page] #setHub { display: none; }
@@ -266,7 +236,6 @@
   .mixRow { display: flex; align-items: center; gap: 10px; } .mixRow > button { flex: none; width: 44px; height: 44px; padding: 0; } .mixRow .lvl { flex: 1; min-width: 0; margin: 4px 0; } .mixRow .lvl b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mixRow.off .lvl { opacity: .5; }
   .winX { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0; border-radius: 15px; border: 0; background: #ff6a4d; color: #fff; font-size: 19px; font-weight: 700; line-height: 1; }
   .winX.ask { padding: 0 12px; font-size: 13px; }
-  .tile { position: relative; } .tile .winX { position: absolute; top: 2px; right: 2px; }
   .mixRow .lvl b { display: flex; align-items: center; gap: 8px; } .mixRow .lvl b .avatar { flex: none; width: 24px; height: 24px; border-radius: 6px; font-size: 13px; display: grid; place-items: center; color: #fff; }
   #lockSheet { position: fixed; inset: 0; z-index: 70; background: var(--bg); display: flex; flex-direction: column; gap: 10px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); overflow-y: auto; }
   #lockSheet[hidden] { display: none; }
@@ -304,17 +273,15 @@
   .szOpt small { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
   .szOpt.on { background: var(--accent-soft); border-color: var(--accent); }
   #sizeBox .reset { width: 100%; margin-top: 10px; }
-  /* Éléments réservés aux styles de static/skins.css : invisibles en Classique */
-  html:not([data-sk]) :is(#skinHome, #scrim, #btnSet, #btnPerf, #setBack, #perfBack, #fsMenu svg, #fsMenu .st, #fsClose, #deckLcd, #deckVol) { display: none; }
   .wm i { font-style: normal; }
   #fab svg { display: block; margin: auto; } #fab .x { display: none; }
 </style>
-<link rel="stylesheet" href="/static/skins.css?v=1.27.2">
+<link rel="stylesheet" href="/static/skins.css?v=1.32.0">
 </head>
 <body>
 
 <div id="lock" class="screen">
-  <div id="lockHead"><div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6.2 1.9L10.5 19z"/></svg></div><b class="wm">H<i>o</i>ver</b></div></div>
+  <div id="lockHead"><div class="brand"><b class="wm">H<i>o</i>ver</b></div></div>
   <div id="net"><div id="netVpn"></div><div id="netHost"></div></div>
   <div id="lockCard">
     <h1>Connexion sécurisée</h1>
@@ -329,9 +296,8 @@
 
 <div id="home" class="screen">
   <div id="head">
-    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6.2 1.9L10.5 19z"/></svg></div><div><b class="wm">H<i>o</i>ver</b><span id="pc">Connexion…</span></div></div>
+    <div class="brand"><div><b class="wm">H<i>o</i>ver</b><span id="pc">Connexion…</span></div></div>
     <button class="icon" id="btnPcs" hidden onclick="disconnect()" aria-label="Se déconnecter et changer de PC"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h9"/></svg><span>Quitter</span></button>
-    <button class="icon" id="btnRef" onclick="refresh(true)" aria-label="Actualiser">⟳</button>
     <button class="icon" id="btnPerf" onclick="openPerf()" aria-label="Performances du PC"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
     <button class="icon" id="btnSet" onclick="goTab('settings')" aria-label="Réglages"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span>Réglages</span></button>
   </div>
@@ -353,10 +319,6 @@
   <div id="runView">
     <div id="mobileTitle">Lancer en mode mobile</div>
     <div id="shortcuts"></div>
-    <div id="pills"></div>
-    <div id="count"><b>En cours</b><span id="n"></span></div>
-    <div id="grid"></div>
-    <div id="empty" style="display:none">Aucune fenêtre ne correspond.</div>
   </div>
   <div id="appsView" style="display:none"><div id="appList"></div><div id="appsEmpty" class="empty-note" style="display:none"></div></div>
 </div>
@@ -372,10 +334,6 @@
   <div id="setHub"></div>
 
   <div class="card" data-p="look"><h3>Style de l'application</h3><div id="skinPick"></div></div>
-  <div class="card" id="themeCard" data-p="look"><h3>Apparence</h3>
-    <div class="seg"><button id="thLight" onclick="setTheme('light')">Clair</button><button id="thDark" onclick="setTheme('dark')">Sombre</button></div>
-  </div>
-
   <div class="card" data-p="video"><h3>Qualité de l'image <button class="qm" aria-label="Explications" onclick="this.closest('.card').classList.toggle('help')">?</button></h3>
     <div class="seg"><button id="iqFluide" onclick="setImgQuality('fluide')">Fluide</button><button id="iqNette" onclick="setImgQuality('nette')">Nette</button></div>
     <div class="seg" style="margin-top:8px"><button id="hqOff" onclick="setHq(false)">Texte normal</button><button id="hqOn" onclick="setHq(true)">Texte renforcé</button></div>
@@ -501,14 +459,6 @@
   </div>
 </div>
 
-<nav id="tabs">
-  <button id="tabHome" onclick="goTab('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
-  <button id="tabPad" onclick="goTab('pad')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18M12 15v5"/></svg>Trackpad</button>
-  <button id="tabKb" onclick="goTab('kb')"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Clavier</button>
-  <button id="tabPerf" onclick="openPerf()"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Perfs</button>
-  <button id="tabSet" onclick="goTab('settings')"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Paramètres</button>
-</nav>
-
 <div id="view" class="screen">
   <div id="bar"><button onclick="closeView()">‹</button><span id="title"></span><span id="status">…</span>
     <button id="wPc" onclick="openPc()" title="Son et luminosité du PC">☀</button>
@@ -566,7 +516,7 @@
   </div>
 </div>
 
-<script src="/static/skins.js?v=1.27.2"></script>
+<script src="/static/skins.js?v=1.32.0"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // nécessaire à l'installation comme application
 // Navigateur mobile intégré (Edge en arrière-plan) : désactivé pour le moment. Mettre true pour le réactiver (le code serveur est conservé).
@@ -583,9 +533,6 @@ let ws = null, current = null, retry = null, timer = null, tries = 0, notice = 0
 
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
-  document.body.classList.toggle('tabs', id === 'home' || id === 'settings' || id === 'perf');
-  $('tabPerf').classList.toggle('on', id === 'perf');
-  $('tabHome').classList.toggle('on', id === 'home'); $('tabSet').classList.toggle('on', id === 'settings');
   if (typeof drawHud === 'function') drawHud();
 }
 
@@ -832,11 +779,6 @@ function setHq(on) { hqOn = on; localStorage.setItem('rd_hq', on ? '1' : '0'); $
 let regul = ['auto', 'eco', 'max'].includes(localStorage.getItem('rd_regul')) ? localStorage.getItem('rd_regul') : 'auto';
 function setRegul(r) { regul = r; localStorage.setItem('rd_regul', r); for (const [k, id] of [['auto', 'rgAuto'], ['eco', 'rgEco'], ['max', 'rgMax']]) $(id).classList.toggle('on', r === k); }
 function setImgQuality(q) { imgQuality = q; localStorage.setItem('rd_iq', q); $('iqFluide').classList.toggle('on', q === 'fluide'); $('iqNette').classList.toggle('on', q === 'nette'); }
-function setTheme(t) {
-  document.documentElement.dataset.theme = t; localStorage.setItem('rd_theme', t);
-  document.querySelector('meta[name=theme-color]').content = Skin.bar() || (t === 'dark' ? '#0b0e14' : '#f3f5fa');
-  $('thLight').classList.toggle('on', t === 'light'); $('thDark').classList.toggle('on', t === 'dark');
-}
 // ---- Vibrations : 'tick' (bouton, cran), 'click' (clic sur le PC, fenêtre posée), 'heavy' (clic droit, fenêtre soulevée) ----
 let haptic = localStorage.getItem('rd_haptic') || 'douce';
 function buzz(kind) {
@@ -846,10 +788,10 @@ function buzz(kind) {
     else if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate({ tick: 10, click: 18, heavy: 32 }[kind] * (strong ? 2 : 1));
   } catch (e) {}
 }
-function setHaptic(h) { haptic = h; localStorage.setItem('rd_haptic', h); for (const b of $('hapSeg').children) b.classList.toggle('on', b.dataset.h === h); }
+function setHaptic(h) { haptic = h; localStorage.setItem('rd_haptic', h); Skin.tell(); for (const b of $('hapSeg').children) b.classList.toggle('on', b.dataset.h === h); }
 setHaptic(haptic);
 if (window.HoverApp && !HoverApp.haptic) $('hapNote').textContent = 'Installe la dernière version de l\'application Android (version 3) pour que le téléphone puisse vibrer.';
-document.addEventListener('click', e => { if (e.isTrusted && e.target.closest('button, [role="button"], .tile, .face')) buzz('tick'); });
+document.addEventListener('click', e => { if (e.isTrusted && e.target.closest('button, [role="button"], .face')) buzz('tick'); });
 setBrowserFs(browserFs); setImgQuality(imgQuality); setRegul(regul); setSync(syncOn); setHq(hqOn); setAv1(av1On); setHevc(hevcOn); setNat(natOn); if (window.HoverApp && HoverApp.videoOpen) $('natBox').style.display = ''; setUdp(udpOn); setSmooth(smoothOn); if (window.RTCPeerConnection) $('udpBox').style.display = ''; setHud(hudOn);
 if (window.HoverApp) $('appCard').style.display = '';
 // Plusieurs PC (application version 5) : nom du PC affiché, et retour à la liste « Mes PC »
@@ -869,7 +811,7 @@ let lastWin = null;
 const ICO = d => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const SET_PAGES = {
   look: { t: 'Apparence', ico: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-          sum: () => `${({ levitation: 'Lévitation', machine: 'Machine', affiche: 'Affiche' })[document.documentElement.dataset.skin] || 'Classique'} · ${document.documentElement.dataset.theme === 'dark' ? 'sombre' : 'clair'}` },
+          sum: () => Skin.name() },
   video: { t: 'Image et réseau', ico: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M10 9l5 2.5-5 2.5zM8 21h8"/>',
            sum: () => `${imgQuality === 'nette' ? 'Nette' : 'Fluide'} · réseau ${({ auto: 'auto', eco: 'économie', max: 'qualité max' })[regul]}` },
   touch: { t: 'Pavé et vibrations', ico: '<path d="M9 11V5a1.5 1.5 0 0 1 3 0v5.5M12 10.5a1.5 1.5 0 0 1 3 0V12M15 11.5a1.5 1.5 0 0 1 3 0V14c0 4-2 7-6 7s-5-2-6-4l-2-4a1.5 1.5 0 0 1 2.5-1.5L9 14"/>',
@@ -904,7 +846,7 @@ function goTab(t) {
   if (t === 'settings') {
     stopTimer(); show('settings'); delete $('settings').dataset.page; $('setTitle').textContent = 'Réglages'; drawSetHub(); scrollTo(0, 0);
     $('setHost').textContent = PC_HOST; $('setNet').textContent = IS_TAILNET ? 'Tailscale (chiffré)' : 'Réseau local (HTTP)';
-    setTheme(document.documentElement.dataset.theme || 'light'); loadUpdate(false); loadWake(); return;
+    loadUpdate(false); loadWake(); return;
   }
   if (!lastWin) { $('msg').style.color = ''; $('msg').textContent = "Ouvre d'abord une fenêtre ou un onglet."; return; }
   const w = lastWin;
@@ -919,7 +861,6 @@ async function updateNet() {
   try { const r = await fetch('/api/status', { headers: { 'x-token': TOKEN } }); if (r.ok) checkVersion((await r.json()).version); $('netHost').textContent = r.ok || DEVICE ? 'PC-Hôte : En ligne' : 'PC-Hôte : jeton refusé'; }
   catch (e) { $('netHost').textContent = 'PC-Hôte : injoignable'; }
 }
-setTheme(document.documentElement.dataset.theme || 'light');
 
 // L'application Android garde la page en mémoire des jours entiers : si le PC sert une interface plus récente, on recharge
 // (jamais pendant l'affichage d'une fenêtre, pour ne rien interrompre).
@@ -994,7 +935,26 @@ function showLock(pin, wait) {   // pin : accès reconnu, il ne manque que le PI
   if (dev) { TOKEN = ''; sessionStorage.removeItem('rd_access'); }
   $('lock').classList.toggle('dev', dev); $('otherPc').hidden = !multiPc();
   digits = ''; drawDots(); $('lockMsg').textContent = ''; show('lock'); updateNet();
-  if (dev && !wait) deviceLogin();
+  if (dev && !wait) deviceLogin(); else arrive(true);
+}
+// Application Android 9 : « Mes PC » et son animation couvrent la page jusqu'à ce qu'elle soit prête. On lui donne la place des fenêtres, elle s'efface
+// et rappelle arriveGo() : nos fenêtres, figées à leur point de départ, se mettent en mouvement.
+let arrived = false;
+function arrive(lock) {
+  const A = window.HoverApp, b = document.body; if (arrived) return; arrived = true; if (!A || !A.arrived) return;
+  const q = { levitation: '.lay.base .face', machine: '.lcd, .knob', affiche: '.band' }[document.documentElement.dataset.skin] || '.fen';
+  const r = lock ? [] : [...$('skinHome').querySelectorAll(q)].slice(0, 8).sort((x, y) => y.classList.contains('on') - x.classList.contains('on')).map(e => { const c = e.getBoundingClientRect(); return [c.left, c.top, c.width, c.height].map(Math.round); });
+  if (!lock) b.classList.add('arrive', 'gele');
+  if (!A.arrived(JSON.stringify(r), !!lock)) b.classList.remove('arrive', 'gele'); else if (!lock) setTimeout(arriveGo, 4000);   // secours : l'accueil ne reste jamais figé
+}
+function arriveGo(direct) {
+  const c = document.body.classList; if (!c.contains('gele')) return;
+  c.toggle('direct', !!direct); c.remove('gele'); setTimeout(() => { $('skinHome').classList.remove('enter'); c.remove('arrive', 'direct'); }, 1300);   // sans « enter », sinon l'arrivée habituelle se rejouerait
+}
+async function arriveHome() {   // la première image de la fenêtre de devant, si elle ne tarde pas
+  if (arrived || !window.HoverApp || !HoverApp.arrived) return;
+  for (let i = 0; i < 12 && windows.some(w => !w.minimized) && ![...tiles.values()].some(t => t.url); i++) await new Promise(k => setTimeout(k, 40));
+  arrive($('lock').classList.contains('on'));
 }
 function multiPc() { return !!(window.HoverApp && HoverApp.disconnect); }
 function lockNow() {
@@ -1013,9 +973,8 @@ async function deviceLogin() {   // défi du PC -> empreinte et signature dans l
     const sig = await new Promise((ok, ko) => { window.onSigned = (s, err) => s ? ok(s) : ko(new Error(err || 'Annulé')); HoverApp.sign(c.nonce); });
     const r = await post('login', { id: DEVICE, nonce: c.nonce, sig });
     TOKEN = r.token; sessionStorage.setItem('rd_access', TOKEN);
-    if (!categories.length) api('/api/status').then(s => { categories = [...s.categories, 'Mobile']; }).catch(() => {});
     if (!r.unlocked) showLock(true); else if (current) { show('view'); tries = 0; connect(); } else startHome();   // on revient à la fenêtre qu'on regardait
-  } catch (e) { $('lockMsg').textContent = e.message; } finally { signing = false; }
+  } catch (e) { $('lockMsg').textContent = e.message; arrive(true); } finally { signing = false; }
 }
 const lockCss = document.createElement('style'); lockCss.textContent = '#unlock, #otherPc { display: none; } #lock.dev #otherPc { display: block; margin: 14px auto 0; min-height: 48px; background: none; border: 0; color: inherit; text-decoration: underline; text-underline-offset: 4px; } #lock.dev :is(#dots, #keypad) { display: none; } #lock.dev #unlock { display: block; width: 230px; min-height: 58px; margin: 26px auto 0; font-size: 18px; background: var(--accent); color: var(--on-accent, #fff); border: 0; border-radius: 18px; }'; document.head.append(lockCss);
 (function buildKeypad() {
@@ -1063,7 +1022,7 @@ function paintLogo(el, key) {   // remplace l'initiale colorée par le vrai logo
 }
 
 // ---- App Switcher ----
-let windows = [], filter = 'Tout', categories = [], tiles = new Map(), thumbQueue = [], thumbBusy = 0;
+let windows = [], tiles = new Map(), thumbQueue = [], thumbBusy = 0;
 
 // Croix de fermeture d'une fenêtre du PC : un premier appui demande confirmation, le second ferme
 function closeButton(w) {
@@ -1086,9 +1045,9 @@ function appName(w) { if (w.kind === 'browser') return w.mobile ? 'Navigateur mo
 
 async function startHome() {
   show('home'); if (homeTab === 'run') Skin.wait(); if (BROWSER_ON) loadShortcuts();
-  $('search').value = ''; filter = 'Tout'; loadApps();
+  $('search').value = ''; loadApps();
   loadLevels(); loadWake(); loadUpdate(false);
-  await refresh(true);
+  await refresh(true); arriveHome();
   stopTimer(); timer = setInterval(() => { refresh(false); if ($('home').classList.contains('on') && !document.hidden) loadLevels(); }, 5000);
 }
 function stopTimer() { clearInterval(timer); timer = null; }
@@ -1117,50 +1076,15 @@ async function refresh(force) {
 
 function render(force) {
   if (homeTab !== 'run') return;
-  const q = $('search').value.trim().toLowerCase();
-  const counts = { Tout: windows.length };
-  for (const w of windows) counts[w.category] = (counts[w.category] || 0) + 1;
-  if (!counts[filter]) filter = 'Tout';
-  $('pills').innerHTML = '';
-  for (const c of ['Tout', ...categories.filter(c => counts[c])]) {
-    const b = document.createElement('button');
-    b.textContent = `${c} (${counts[c]})`; b.className = c === filter ? 'on' : '';
-    b.onclick = () => { filter = c; render(false); };
-    $('pills').appendChild(b);
-  }
-  const shown = windows.filter(w => (filter === 'Tout' || w.category === filter) &&
-    (!q || (w.title + ' ' + w.process).toLowerCase().includes(q)));
-  $('n').textContent = shown.length + (shown.length > 1 ? ' fenêtres' : ' fenêtre');
-  $('empty').style.display = shown.length ? 'none' : 'block';
-  const keep = new Set(shown.map(w => w.key));
-  for (const [h, t] of tiles) if (!keep.has(h)) { if (t.url) URL.revokeObjectURL(t.url); t.el.remove(); tiles.delete(h); }
-  let prev = null;
-  for (const w of shown) {
-    let t = tiles.get(w.key);
-    if (!t) {
-      const el = document.createElement('button');
-      el.className = 'tile';
-      el.innerHTML = '<div class="preview"></div><div class="top"><div class="avatar"></div><div class="names"><b></b><small></small></div></div>';
-      t = { el, url: null, at: 0 }; tiles.set(w.key, t);
-    }
-    t.el.onclick = () => openWindow(w);
-    if (w.kind !== 'browser' && !t.el.querySelector('.winX')) t.el.appendChild(closeButton(w));
-    const av = t.el.querySelector('.avatar');
-    av.textContent = appName(w).charAt(0); av.style.background = colorOf(w.process);
-    paintLogo(av, w.kind === 'browser' ? edgeIcon() : w.icon);
-    t.el.querySelector('b').textContent = appName(w);
-    t.el.querySelector('small').textContent = w.title;
-    const pv = t.el.querySelector('.preview');
-    if (!t.url) pv.textContent = w.minimized ? 'Réduite' : '';
-    // ordre : on ne déplace une tuile que si besoin (garde le défilement stable)
-    const want = prev ? prev.nextSibling : $('grid').firstChild;
-    if (t.el !== want) $('grid').insertBefore(t.el, want);
-    prev = t.el;
-    if (!w.minimized && (force || Date.now() - t.at > 6000)) queueThumb(w, t);
+  const keep = new Set(windows.map(w => w.key));
+  for (const [k, t] of tiles) if (!keep.has(k)) { if (t.url) URL.revokeObjectURL(t.url); tiles.delete(k); }
+  for (const w of windows) {
+    let t = tiles.get(w.key); if (!t) tiles.set(w.key, t = { url: null, at: 0 });   // miniature gardée d'un affichage à l'autre
+    if (!w.minimized && (force || Date.now() - t.at > (t.big && !Skin.big(w) ? 20000 : 6000))) queueThumb(w, t);
   }
   Skin.render(force);
 }
-$('search').addEventListener('input', () => { if (homeTab === 'run') render(false); else renderApps(); });
+$('search').addEventListener('input', () => { if (homeTab === 'apps') renderApps(); });
 
 // ---- Liste de toutes les applications installées ----
 let homeTab = 'run', apps = [];
@@ -1197,11 +1121,12 @@ function renderApps() {
   $('appsEmpty').style.display = shown.length ? 'none' : 'block';
   $('appsEmpty').textContent = apps.length ? 'Aucune application ne correspond.' : 'Aucune application trouvée sur ce PC.';
   const favs = shown.filter(a => a.favorite);
-  const section = (title, items) => { if (!items.length) return; const h = document.createElement('div'); h.className = 'letter'; h.textContent = title; list.appendChild(h); items.forEach(a => list.appendChild(appRow(a))); };
+  const section = (title, items, cls = '') => { if (!items.length) return; const h = document.createElement('div'); h.className = 'letter ' + cls; h.textContent = title; list.appendChild(h); items.forEach(a => list.appendChild(appRow(a))); };
   section('★ FAVORIS', favs);
+  if (favs.length) { const h = document.createElement('div'); h.className = 'letter all'; h.textContent = 'TOUTES'; list.appendChild(h); }   // styles en grille : un seul titre au lieu d'un par lettre
   const groups = new Map();
   for (const a of shown) { const l = /[A-Za-z]/.test(a.name[0]) ? a.name[0].toUpperCase() : '#'; (groups.get(l) || groups.set(l, []).get(l)).push(a); }
-  for (const [l, items] of groups) section(l, items);
+  for (const [l, items] of groups) section(l, items, 'abc');
 }
 async function launchApp(a) {
   const before = new Set((await api('/api/windows').catch(() => [])).map(w => w.hwnd));
@@ -1222,16 +1147,14 @@ async function launchApp(a) {
   $('msg').style.color = ''; $('msg').textContent = a.name + ' est lancée, mais aucune fenêtre n\'est apparue.'; setHomeTab('run');
 }
 
-function queueThumb(w, t) { t.at = Date.now(); thumbQueue.push([w, t]); pumpThumbs(); }
+function queueThumb(w, t) { t.at = Date.now(); t.big = Skin.big(w); thumbQueue.push([w, t]); pumpThumbs(); }   // grande miniature pour la seule fenêtre mise en avant
 async function pumpThumbs() {
   while (thumbBusy < 2 && thumbQueue.length) {
     const [w, t] = thumbQueue.shift(); thumbBusy++;
-    fetch(w.kind === 'browser' ? `/api/browser/tabs/${w.id}/thumb` : `/api/windows/${w.hwnd}/thumb`, { headers: { 'x-token': TOKEN, 'x-session': SESSION } })
+    fetch(w.kind === 'browser' ? `/api/browser/tabs/${w.id}/thumb` : `/api/windows/${w.hwnd}/thumb${t.big ? '?big=1' : ''}`, { headers: { 'x-token': TOKEN, 'x-session': SESSION } })
       .then(async r => {
-        if (r.status !== 200 || !t.el.isConnected) return;
+        if (r.status !== 200 || tiles.get(w.key) !== t) return;
         const url = URL.createObjectURL(await r.blob());
-        t.el.querySelector('.preview').style.backgroundImage = `url(${url})`;
-        t.el.querySelector('.preview').textContent = '';
         if (t.url) URL.revokeObjectURL(t.url);
         t.url = url; Skin.paint(w.key, url);
       })
@@ -1247,10 +1170,10 @@ function openDesktop() { openWindow(desktopWin()); }
 // ---- Son et luminosité du PC ----
 let pcTimer = 0, pcPending = {};
 async function openPc() {
-  toggleMenu(false); $('pcSheet').classList.add('open'); $('pcNote').textContent = 'Lecture des réglages…';
+  toggleMenu(false); $('pcSheet').classList.add('open'); Skin.sheet(true); $('pcNote').textContent = 'Lecture des réglages…';
   try { showPc(await api('/api/levels')); } catch (e) { $('pcNote').textContent = e.message; }
 }
-function closePc() { $('pcSheet').classList.remove('open'); }
+function closePc() { $('pcSheet').classList.remove('open'); Skin.sheet(false); }
 function showPc(l) {
   for (const [k, id] of [['volume', 'pcVol'], ['brightness', 'pcLum'], ['volume', 'homeVol'], ['brightness', 'homeLum']]) {
     const none = l[k] === null, r = $(id); r.disabled = none;
@@ -1279,6 +1202,7 @@ function toggleLevels() {   // fermé par défaut : une ligne ; ouvert : les cur
 function levelsSum() {
   const v = (id, name) => $(id).disabled ? '' : name + ' ' + $(id).value + ' %';
   $('levelsSum').textContent = [v('homeVol', '🔊'), v('homeLum', '☀')].filter(Boolean).join('   ');
+  Skin.levels();
 }
 async function loadLevels() { if (pcTimer) return; try { showPc(await api('/api/levels')); } catch (e) {} }
 function drawMix(apps) {   // une ligne par programme qui fait (ou peut faire) du son, comme le mélangeur de Windows
@@ -1345,7 +1269,7 @@ function syncFit(mode) {
   const on = !!mode; if (current) { current.fitted = on; current.size = mode || null; }
   const lb = on ? (SIZE_LABEL[mode] || 'Adapté') : 'Adapter';
   for (const id of ['wSize', 'fsSize']) $(id).classList.toggle('on', on);
-  $('wSize').textContent = lb; $('fsSize').querySelector('.lb').textContent = Skin.on() ? 'Adapter' : lb; $('fsSize').querySelector('.st').textContent = on ? lb : '';
+  $('wSize').textContent = lb; $('fsSize').querySelector('.lb').textContent = 'Adapter'; $('fsSize').querySelector('.st').textContent = on ? lb : '';
   document.querySelectorAll('.szOpt').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
 }
 function openSize() { toggleMenu(false); if (current && current.kind !== 'browser') { syncFit(current.size || (current.fitted ? 'fit' : null)); $('sizeSheet').classList.add('open'); } }
@@ -1472,13 +1396,16 @@ function placeMenu() {   // le panneau s'ouvre contre la bulle, au-dessus ou en 
   });
   const end = e => {
     if (!g) return; const moved = g.moved; g = null; fab.classList.remove('drag');
-    if (moved) localStorage.setItem('rd_fab', JSON.stringify(fabPos)); else toggleMenu();
+    if (moved) { localStorage.setItem('rd_fab', JSON.stringify(fabPos)); return; }
+    // le « clic » qui suit l'appui tomberait sur ce que le menu vient d'afficher sous le doigt, et lancerait une action non voulue
+    const eat = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', eat, true), 300);
+    buzz('tick'); toggleMenu();
   };
   fab.addEventListener('pointerup', end); fab.addEventListener('pointercancel', () => { g = null; fab.classList.remove('drag'); });
   addEventListener('resize', () => { placeFab(); placeMenu(); });
   placeFab();
 })();
-function menuKeyboard() { if (!Skin.on()) { toggleKeyboard(); return; } toggleMenu(false); showKeyboard(); }   // le menu se ferme d'abord : le fermer retire le focus
+function menuKeyboard() { toggleMenu(false); showKeyboard(); }   // le menu se ferme d'abord : le fermer retire le focus
 function toggleKeys() { $('view').classList.toggle('keysOn'); syncMenu(); }
 function syncMenu() {
   $('fsSound').classList.toggle('on', !!aws); $('fsSound').querySelector('.st').textContent = aws ? 'Activé' : '';
@@ -2473,12 +2400,11 @@ strip.addEventListener('pointercancel', () => sg = null);
   if (DEVICE && !TOKEN) { showLock(); return; }
   try {
     const s = await api('/api/status');
-    categories = [...s.categories, 'Mobile'];
     if (s.pin_required && !s.unlocked) showLock(true); else startHome();
   } catch (e) {
     if (DEVICE && e.status === 401) return;   // l'écran de connexion est déjà affiché
     show('home'); $('pc').classList.add('off'); $('pc').textContent = 'Accès refusé';
-    $('msg').textContent = e.status === 401 ? 'Accès refusé : associe ce téléphone depuis la fenêtre Hover du PC.' : e.message;
+    $('msg').textContent = e.status === 401 ? 'Accès refusé : associe ce téléphone depuis la fenêtre Hover du PC.' : e.message; arrive(true);
   }
 })();
 </script>
