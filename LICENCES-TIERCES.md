@@ -28,8 +28,10 @@ Python Software Foundation License : https://docs.python.org/3.11/license.html
 | [annotated-types](https://pypi.org/project/annotated-types/0.8.0/) | 0.8.0 | MIT |
 | [anyio](https://pypi.org/project/anyio/4.16.0/) | 4.16.0 | MIT |
 | [av](https://pypi.org/project/av/18.1.1/) | 18.1.1 | BSD-3-Clause |
+| [bottle](https://pypi.org/project/bottle/0.13.5/) | 0.13.5 | MIT License |
 | [cffi](https://pypi.org/project/cffi/2.1.1/) | 2.1.1 | MIT-0 |
 | [click](https://pypi.org/project/click/8.5.1/) | 8.5.1 | BSD-3-Clause |
+| [clr_loader](https://pypi.org/project/clr_loader/0.3.1/) | 0.3.1 |  |
 | [comtypes](https://pypi.org/project/comtypes/1.5.0/) | 1.5.0 | MIT |
 | [cryptography](https://pypi.org/project/cryptography/51.0.1/) | 51.0.1 | Apache-2.0 OR BSD-3-Clause |
 | [dnspython](https://pypi.org/project/dnspython/2.9.2/) | 2.9.2 | ISC |
@@ -44,6 +46,7 @@ Python Software Foundation License : https://docs.python.org/3.11/license.html
 | [numpy](https://pypi.org/project/numpy/2.4.6/) | 2.4.6 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
 | [opentelemetry-api](https://pypi.org/project/opentelemetry-api/1.46.2/) | 1.46.2 | Apache-2.0 |
 | [pillow](https://pypi.org/project/pillow/13.0.0/) | 13.0.0 | MIT-CMU |
+| [proxy_tools](https://pypi.org/project/proxy_tools/0.1.0/) | 0.1.0 | MIT License |
 | [psutil](https://pypi.org/project/psutil/7.2.2/) | 7.2.2 |  |
 | [PyAudioWPatch](https://pypi.org/project/PyAudioWPatch/0.2.12.9/) | 0.2.12.9 | Apache Software License |
 | [pycaw](https://pypi.org/project/pycaw/20260927/) | 20260927 | MIT |
@@ -54,6 +57,8 @@ Python Software Foundation License : https://docs.python.org/3.11/license.html
 | [pylibsrtp](https://pypi.org/project/pylibsrtp/1.2.0/) | 1.2.0 | BSD-3-Clause |
 | [pyOpenSSL](https://pypi.org/project/pyOpenSSL/26.5.1/) | 26.5.1 |  |
 | [python-dotenv](https://pypi.org/project/python-dotenv/1.2.4/) | 1.2.4 |  |
+| [pythonnet](https://pypi.org/project/pythonnet/3.2.1/) | 3.2.1 | MIT |
+| [pywebview](https://pypi.org/project/pywebview/6.2.1/) | 6.2.1 | BSD License |
 | [pywin32](https://pypi.org/project/pywin32/312/) | 312 | Python Software Foundation License |
 | [PyYAML](https://pypi.org/project/PyYAML/6.0.5/) | 6.0.5 | MIT License |
 | [segno](https://pypi.org/project/segno/1.6.6/) | 1.6.6 | BSD License |

@@ -16,3 +16,4 @@ dxcam>=0.3
 av>=14.0
 aiortc>=1.9
 psutil>=5.9
+pywebview>=6.2

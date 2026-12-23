@@ -50,7 +50,7 @@ def main() -> None:
     frozen = WORK / "versions.txt"   # exactement les versions testées ici
     frozen.write_text(subprocess.check_output([sys.executable, "-m", "pip", "freeze"], text=True), encoding="utf-8")
     site = py / "Lib" / "site-packages"
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--only-binary=:all:", "--no-compile",
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--only-binary=:all:", "--no-binary=proxy_tools", "--no-compile",   # proxy_tools : publié en sources seulement
                            "--target", str(site), "-c", str(frozen), *wanted])
     shutil.rmtree(site / "bin", ignore_errors=True)
     for name in FILES:
